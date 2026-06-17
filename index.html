@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>전자칠판 마피아 게임</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app" id="app">
+      <section class="screen setup-screen" id="setupScreen">
+        <div class="setup-panel">
+          <header class="setup-header">
+            <div>
+              <p class="eyebrow">전자칠판 진행용</p>
+              <h1>마피아 게임 설정</h1>
+            </div>
+            <button class="primary" data-action="start-game">게임 시작</button>
+          </header>
+
+          <div class="setup-grid">
+            <section class="setup-block">
+              <h2>학생 명단</h2>
+              <textarea id="studentInput" placeholder="한 줄에 한 명씩 입력"></textarea>
+              <div class="button-row">
+                <button data-action="save-students">명단 저장</button>
+                <button data-action="new-session">새 게임 세션</button>
+              </div>
+            </section>
+
+            <section class="setup-block roster-block">
+              <h2>역할 배정</h2>
+              <div class="role-table" id="roleTable"></div>
+            </section>
+
+            <section class="setup-block">
+              <h2>소리</h2>
+              <label class="file-row">
+                <span>밤 배경음</span>
+                <input id="nightMusic" type="file" accept="audio/*" />
+              </label>
+              <label class="file-row">
+                <span>낮 배경음</span>
+                <input id="dayMusic" type="file" accept="audio/*" />
+              </label>
+              <div class="button-row">
+                <button data-action="toggle-music">재생/정지</button>
+                <button data-action="stop-music">정지</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen game-screen is-hidden" id="gameScreen">
+        <section class="stage" id="stage">
+          <div class="stage-shade"></div>
+          <div class="hud">
+            <button class="ghost" data-action="open-setup">설정</button>
+            <div class="status-pill" id="phaseLabel">게임 준비</div>
+            <div class="hud-actions">
+              <button class="ghost" data-action="toggle-view" id="viewModeButton">그리드</button>
+            </div>
+          </div>
+
+          <div class="stage-content">
+            <img class="victory-title" id="victoryTitle" alt="" hidden />
+            <div class="message" id="sceneMessage">오른쪽 화살표로 진행하세요.</div>
+            <div class="role-showcase is-hidden" id="roleShowcase"></div>
+            <div class="police-result is-hidden" id="policeResult"></div>
+            <div class="newspaper-reveal is-hidden" id="newspaperReveal"></div>
+            <div class="scene-art is-hidden" id="sceneArt"></div>
+            <div class="circle-board is-hidden" id="circleBoard"></div>
+          </div>
+
+          <div class="graveyard" id="graveyard"></div>
+
+          <div class="bottom-bar">
+            <button data-action="prev-step">이전</button>
+            <div class="step-counter" id="stepCounter">1 / 1</div>
+            <button class="primary" data-action="next-step">다음</button>
+          </div>
+        </section>
+      </section>
+
+      <div class="modal is-hidden" id="voteModal" aria-hidden="true">
+        <div class="modal-panel vote-modal">
+          <header class="modal-header">
+            <h2 id="voteModalTitle">후보자 선정</h2>
+            <button class="icon-button" data-action="close-vote">×</button>
+          </header>
+          <div class="candidate-grid" id="candidateGrid"></div>
+          <div class="vote-tally is-hidden" id="voteTally"></div>
+          <footer class="modal-footer">
+            <button data-action="close-vote">닫기</button>
+            <button class="primary" data-action="start-vote">투표 진행</button>
+            <button class="danger is-hidden" data-action="execute-vote">결정</button>
+          </footer>
+        </div>
+      </div>
+    </main>
+
+    <audio id="audioPlayer" loop></audio>
+    <script src="./app.js"></script>
+  </body>
+</html>

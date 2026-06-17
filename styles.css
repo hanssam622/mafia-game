@@ -1,0 +1,641 @@
+:root {
+  --panel: rgba(17, 20, 26, 0.9);
+  --line: rgba(255, 255, 255, 0.16);
+  --text: #f8f3ea;
+  --muted: #c4c8cf;
+  --accent: #f1c85d;
+  --danger: #c81f38;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  background: #10141a;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select {
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.primary {
+  border-color: rgba(241, 200, 93, 0.74);
+  background: rgba(241, 200, 93, 0.22);
+}
+
+.danger {
+  border-color: rgba(200, 31, 56, 0.76);
+  background: rgba(200, 31, 56, 0.32);
+}
+
+.ghost {
+  min-width: 88px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+.app,
+.screen {
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.setup-screen {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: url("./assets/day-street.png") center / cover;
+}
+
+.setup-panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 18px;
+  width: min(1180px, 96vw);
+  height: min(720px, 92dvh);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(13, 16, 21, 0.88);
+  backdrop-filter: blur(10px);
+}
+
+.setup-header,
+.modal-header,
+.modal-footer,
+.button-row,
+.hud,
+.hud-actions,
+.bottom-bar {
+  display: flex;
+  align-items: center;
+}
+
+.setup-header,
+.modal-header,
+.modal-footer,
+.hud,
+.bottom-bar {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: 34px;
+}
+
+h2 {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.setup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.setup-block {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.roster-block {
+  grid-template-rows: auto 1fr;
+}
+
+textarea {
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.button-row {
+  gap: 8px;
+}
+
+.button-row button {
+  flex: 1;
+}
+
+.file-row {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  color: var(--muted);
+}
+
+input[type="file"] {
+  width: 100%;
+  color: var(--text);
+}
+
+.role-table {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.role-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 120px 74px;
+  gap: 8px;
+  align-items: center;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: url("./assets/day-street.png") center / cover;
+}
+
+.stage-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.66));
+}
+
+.hud,
+.bottom-bar {
+  position: absolute;
+  z-index: 3;
+  left: 24px;
+  right: 24px;
+}
+
+.hud {
+  top: 18px;
+}
+
+.hud-actions {
+  gap: 8px;
+}
+
+.bottom-bar {
+  bottom: 18px;
+}
+
+.status-pill,
+.step-counter {
+  min-width: 136px;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 900;
+  background: rgba(0, 0, 0, 0.34);
+}
+
+.stage-content {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  justify-self: center;
+  width: min(1180px, 92vw);
+  height: min(680px, 76dvh);
+  text-align: center;
+}
+
+.message {
+  max-width: 1040px;
+  color: #fff;
+  text-shadow: 0 5px 20px rgba(0, 0, 0, 0.78);
+  font-size: clamp(38px, 5vw, 76px);
+  font-weight: 950;
+  line-height: 1.12;
+  word-break: keep-all;
+}
+
+.stage.is-selecting .stage-content {
+  align-content: start;
+  grid-template-rows: min-content 1fr;
+  gap: 18px;
+  padding-top: 78px;
+}
+
+.stage.is-selecting .message {
+  max-width: min(920px, 72vw);
+  font-size: clamp(26px, 3.1vw, 46px);
+  line-height: 1.08;
+}
+
+.victory-title {
+  width: min(86vw, 820px);
+  max-height: 42dvh;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.74));
+}
+
+.role-showcase {
+  display: grid;
+  place-items: center;
+  width: min(560px, 70vw);
+  height: min(560px, 58dvh);
+}
+
+.role-showcase img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 26px 40px rgba(0, 0, 0, 0.48));
+}
+
+.circle-board {
+  position: relative;
+  width: min(61dvh, 760px);
+  height: min(61dvh, 760px);
+  border-radius: 999px;
+}
+
+.circle-board.grid-view {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(112px, 1fr));
+  align-content: center;
+  justify-items: center;
+  gap: 16px 20px;
+  width: min(1120px, 84vw);
+  height: min(570px, 52dvh);
+  border-radius: 0;
+}
+
+.player-token {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 150px;
+  min-height: 142px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  transform: translate(-50%, -50%);
+  background: transparent;
+}
+
+.grid-view .player-token {
+  position: static;
+  width: 132px;
+  min-height: 142px;
+  transform: none;
+}
+
+.player-token img,
+.grave img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
+.player-token span,
+.grave span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 23px;
+  font-weight: 900;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.86);
+}
+
+.player-token.targeted {
+  filter: drop-shadow(0 0 16px rgba(200, 31, 56, 0.96));
+}
+
+.player-token.protected {
+  filter: drop-shadow(0 0 16px rgba(79, 190, 139, 0.96));
+}
+
+.player-token.vote-selected {
+  filter: drop-shadow(0 0 18px rgba(241, 200, 93, 0.96));
+}
+
+.player-token.vote-selected span::after {
+  content: " 후보";
+  color: var(--accent);
+}
+
+.graveyard {
+  position: absolute;
+  z-index: 3;
+  top: 78px;
+  right: 24px;
+  bottom: 78px;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: 150px;
+  pointer-events: none;
+}
+
+.grave {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.68);
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.grave img {
+  width: 74px;
+  height: 74px;
+}
+
+.grave span {
+  font-size: 18px;
+}
+
+.grave::before {
+  content: "묘비";
+  color: #b7bec8;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.police-result,
+.newspaper-reveal,
+.scene-art {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.scene-art {
+  align-items: end;
+  padding-bottom: min(5dvh, 46px);
+}
+
+.scene-art img {
+  object-fit: contain;
+  filter: drop-shadow(0 24px 34px rgba(0, 0, 0, 0.58));
+}
+
+.scene-art-shooter img {
+  width: min(46vw, 560px);
+  max-height: 68dvh;
+  animation: shot-pop 0.22s ease-out both;
+}
+
+.scene-art-victim img {
+  width: min(58vw, 720px);
+  max-height: 36dvh;
+  animation: fade-rise 0.35s ease-out both;
+}
+
+@keyframes shot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.police-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 360px;
+  padding: 26px 34px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(9, 12, 18, 0.84);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.police-card img {
+  width: 160px;
+  height: 160px;
+}
+
+.police-card strong {
+  font-size: 34px;
+}
+
+.police-card span {
+  font-size: 130px;
+  font-weight: 950;
+  line-height: 0.9;
+}
+
+.police-card p {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+}
+
+.mark-o {
+  color: #ff415d;
+  text-shadow: 0 0 28px rgba(255, 65, 93, 0.72);
+}
+
+.mark-x {
+  color: #64b7ff;
+  text-shadow: 0 0 28px rgba(100, 183, 255, 0.72);
+}
+
+.newspaper-card {
+  position: relative;
+  width: min(940px, 84vw);
+  aspect-ratio: 1200 / 760;
+  filter: drop-shadow(0 26px 70px rgba(0, 0, 0, 0.62));
+}
+
+.newspaper-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.newspaper-portrait {
+  position: absolute;
+  left: 50%;
+  top: 51.5%;
+  width: 28%;
+  height: 43%;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+}
+
+.newspaper-card strong {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 9%;
+  color: #fff;
+  font-size: clamp(30px, 4vw, 54px);
+  font-weight: 950;
+  line-height: 1.08;
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+  word-break: keep-all;
+}
+
+.modal {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.modal-panel {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 14px;
+  width: min(1040px, 92vw);
+  max-height: 86dvh;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(18, 22, 28, 0.96);
+}
+
+.icon-button {
+  width: 44px;
+  min-height: 44px;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.candidate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidate.selected {
+  border-color: rgba(241, 200, 93, 0.95);
+  color: #fff7d7;
+  background: rgba(241, 200, 93, 0.28);
+}
+
+.vote-tally {
+  display: grid;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+}
+
+.vote-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 54px 44px;
+  gap: 8px;
+  align-items: center;
+}
+
+.vote-row span {
+  color: var(--accent);
+  text-align: center;
+  font-size: 26px;
+  font-weight: 950;
+}
+
+@media (max-width: 920px) {
+  .setup-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .circle-board.grid-view {
+    grid-template-columns: repeat(3, minmax(98px, 1fr));
+  }
+
+  .grid-view .player-token {
+    width: 106px;
+  }
+}
