@@ -49,6 +49,8 @@ const state = {
   selectedVoteCandidates: new Set(),
   votes: new Map(),
   voteResolved: false,
+  voteOutcome: null,
+  pendingVictory: "",
   stepIndex: 0,
   round: 1,
   pendingKill: "",
@@ -153,6 +155,8 @@ function resetSession() {
   state.nightOutcome = null;
   state.nightAttackShownKey = "";
   state.voteResolved = false;
+  state.voteOutcome = null;
+  state.pendingVictory = "";
   state.selectedVoteCandidates.clear();
   state.votes.clear();
   saveState();
@@ -207,6 +211,7 @@ function backgroundFor(phase) {
 
 function setStage(phase, message) {
   state.phase = phase;
+  clearSceneArt();
   els.stage.style.backgroundImage = `url("${backgroundFor(phase)}")`;
   els.phaseLabel.textContent = phase === "night" ? "밤" : phase === "day" ? "낮" : phase === "mafia" ? "마피아 승리" : phase === "citizen" ? "시민 승리" : "게임 준비";
   els.sceneMessage.textContent = message;
@@ -215,6 +220,11 @@ function setStage(phase, message) {
   if (victoryTitle) els.victoryTitle.src = victoryTitle;
   els.sceneMessage.hidden = Boolean(victoryTitle);
   if (phase === "night" || phase === "day") playMusic(phase);
+}
+
+function clearSceneArt() {
+  els.sceneArt.innerHTML = "";
+  els.sceneArt.className = "scene-art is-hidden";
 }
 
 function renderStep() {
@@ -227,6 +237,10 @@ function renderStep() {
   renderNewspaperReveal(step.mode);
   renderSceneArt(step.mode);
   renderPlayers(step.mode);
+  if (step.mode === "nightResult") {
+    state.pendingVictory = getWinner();
+    return;
+  }
   checkVictory();
 }
 
@@ -446,15 +460,18 @@ function executeVote() {
   setStage("day", isMafia
     ? `${name} 학생이 ${count}표로 사망했습니다. 정체는 마피아입니다.`
     : `${name} 학생이 ${count}표로 사망했습니다.`);
+  state.voteOutcome = { name, count, isMafia };
   state.voteResolved = true;
+  state.pendingVictory = getWinner();
   state.selectedVoteCandidates.clear();
   state.votes.clear();
-  checkVictory();
+  showVoteOutcomeArt();
+  els.circleBoard.classList.add("is-hidden");
+  els.stage.classList.remove("is-selecting");
 }
 
 function renderSceneArt(mode) {
-  els.sceneArt.innerHTML = "";
-  els.sceneArt.classList.toggle("is-hidden", true);
+  clearSceneArt();
   if (mode === "mafiaAttack") {
     if (!state.pendingKill) return;
     const key = `${state.round}:${state.pendingKill}`;
@@ -470,6 +487,11 @@ function renderSceneArt(mode) {
 }
 
 function showNightOutcomeArt() {
+  if (state.nightOutcome?.saved) {
+    els.sceneArt.className = "scene-art scene-art-doctor-save";
+    els.sceneArt.innerHTML = `<img src="./assets/doctor-save-scene.png" alt="">`;
+    return;
+  }
   if (!state.nightOutcome?.died) {
     els.sceneArt.innerHTML = "";
     els.sceneArt.classList.toggle("is-hidden", true);
@@ -477,6 +499,13 @@ function showNightOutcomeArt() {
   }
   els.sceneArt.className = "scene-art scene-art-victim";
   els.sceneArt.innerHTML = `<img src="./assets/fallen-victim-cutout.png" alt="">`;
+}
+
+function showVoteOutcomeArt() {
+  if (!state.voteOutcome) return;
+  els.sceneArt.className = state.voteOutcome.isMafia ? "scene-art scene-art-mafia-caught" : "scene-art scene-art-victim";
+  const src = state.voteOutcome.isMafia ? "./assets/mafia-caught-scene.png" : "./assets/fallen-victim-cutout.png";
+  els.sceneArt.innerHTML = `<img src="${src}" alt="">`;
 }
 
 function renderPoliceResult(name = "") {
@@ -522,21 +551,33 @@ function renderNewspaperReveal(mode) {
 }
 
 function checkVictory() {
+  const winner = getWinner();
+  if (!winner) return;
+  setStage(winner, winner === "citizen" ? "시민 승리" : "마피아 승리");
+  stopMusic();
+}
+
+function getWinner() {
   const alive = state.students.filter((name) => !state.dead.has(name));
   const mafiaCount = alive.filter((name) => state.roles[name] === "mafia").length;
   const citizenCount = alive.length - mafiaCount;
-  if (!alive.length) return;
+  if (!alive.length) return "";
   if (mafiaCount === 0 && state.students.some((name) => state.roles[name] === "mafia")) {
-    setStage("citizen", "시민 승리");
-    stopMusic();
-  } else if (mafiaCount > 0 && mafiaCount >= citizenCount) {
-    setStage("mafia", "마피아 승리");
-    stopMusic();
+    return "citizen";
   }
+  if (mafiaCount > 0 && mafiaCount >= citizenCount) return "mafia";
+  return "";
 }
 
 function nextStep() {
   if (state.phase === "mafia" || state.phase === "citizen") return;
+  if (state.pendingVictory) {
+    const winner = state.pendingVictory;
+    state.pendingVictory = "";
+    setStage(winner, winner === "citizen" ? "시민 승리" : "마피아 승리");
+    stopMusic();
+    return;
+  }
   if (STEPS[state.stepIndex]?.mode === "voteCandidate") {
     if (state.voteResolved) {
       startNextRound();
@@ -572,6 +613,8 @@ function startNextRound() {
   state.selectedVoteCandidates.clear();
   state.votes.clear();
   state.voteResolved = false;
+  state.voteOutcome = null;
+  state.pendingVictory = "";
   renderStep();
 }
 

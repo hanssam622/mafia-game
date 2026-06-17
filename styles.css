@@ -455,6 +455,23 @@ input[type="file"] {
   animation: fade-rise 0.35s ease-out both;
 }
 
+.scene-art-doctor-save img {
+  width: min(66vw, 780px);
+  max-height: 46dvh;
+  animation: heal-rise 0.48s ease-out both;
+}
+
+.scene-art-mafia-caught {
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.scene-art-mafia-caught img {
+  width: min(48vw, 560px);
+  max-height: 62dvh;
+  animation: caught-flash 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 @keyframes shot-pop {
   from {
     opacity: 0;
@@ -474,6 +491,34 @@ input[type="file"] {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes heal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+    filter: drop-shadow(0 0 0 rgba(135, 255, 215, 0));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 34px rgba(135, 255, 215, 0.52));
+  }
+}
+
+@keyframes caught-flash {
+  0% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
