@@ -9,46 +9,15 @@
   <body>
     <main class="app" id="app">
       <section class="screen setup-screen" id="setupScreen">
-        <div class="setup-panel">
-          <header class="setup-header">
-            <div>
-              <p class="eyebrow">전자칠판 진행용</p>
-              <h1>마피아 게임 설정</h1>
+        <div class="setup-panel home-panel">
+          <header class="setup-header home-header">
+            <img class="setup-title-image" src="./assets/classroom-mafia-title.png" alt="교실 마피아 게임" />
+            <div class="setup-header-actions">
+              <button data-action="open-teacher-guide">교사용 가이드</button>
+              <button data-action="open-teacher-window">교사용 창 열기</button>
             </div>
-            <button class="primary" data-action="start-game">게임 시작</button>
           </header>
-
-          <div class="setup-grid">
-            <section class="setup-block">
-              <h2>학생 명단</h2>
-              <textarea id="studentInput" placeholder="한 줄에 한 명씩 입력"></textarea>
-              <div class="button-row">
-                <button data-action="save-students">명단 저장</button>
-                <button data-action="new-session">새 게임 세션</button>
-              </div>
-            </section>
-
-            <section class="setup-block roster-block">
-              <h2>역할 배정</h2>
-              <div class="role-table" id="roleTable"></div>
-            </section>
-
-            <section class="setup-block">
-              <h2>소리</h2>
-              <label class="file-row">
-                <span>밤 배경음</span>
-                <input id="nightMusic" type="file" accept="audio/*" />
-              </label>
-              <label class="file-row">
-                <span>낮 배경음</span>
-                <input id="dayMusic" type="file" accept="audio/*" />
-              </label>
-              <div class="button-row">
-                <button data-action="toggle-music">재생/정지</button>
-                <button data-action="stop-music">정지</button>
-              </div>
-            </section>
-          </div>
+          <p class="home-copy">교사용 가이드에서 학생 명단과 역할 배정을 마친 뒤 세션을 시작하세요.</p>
         </div>
       </section>
 
@@ -83,6 +52,17 @@
         </section>
       </section>
 
+      <section class="screen teacher-window-screen is-hidden" id="teacherWindowScreen">
+        <div class="teacher-window-panel">
+          <header class="teacher-window-header">
+            <div class="teacher-window-status" id="teacherWindowStatus">대기 중</div>
+          </header>
+          <div class="teacher-controls" id="teacherWindowControls"></div>
+          <div class="teacher-summary" id="teacherWindowSummary"></div>
+          <div class="teacher-grid teacher-window-grid" id="teacherWindowGrid"></div>
+        </div>
+      </section>
+
       <div class="modal is-hidden" id="voteModal" aria-hidden="true">
         <div class="modal-panel vote-modal">
           <header class="modal-header">
@@ -95,6 +75,35 @@
             <button data-action="close-vote">닫기</button>
             <button class="primary" data-action="start-vote">투표 진행</button>
             <button class="danger is-hidden" data-action="execute-vote">결정</button>
+          </footer>
+        </div>
+      </div>
+
+      <div class="modal is-hidden" id="studentModal" aria-hidden="true">
+        <div class="modal-panel student-modal">
+          <header class="modal-header">
+            <h2>학생 명단 편집</h2>
+            <button class="icon-button" data-action="close-student-modal">×</button>
+          </header>
+          <textarea id="studentInput" placeholder="한 줄에 한 명씩 입력"></textarea>
+          <footer class="modal-footer">
+            <button data-action="close-student-modal">닫기</button>
+            <button class="primary" data-action="save-students">명단 저장</button>
+          </footer>
+        </div>
+      </div>
+
+      <div class="modal is-hidden" id="teacherModal" aria-hidden="true">
+        <div class="modal-panel teacher-modal">
+          <header class="modal-header">
+            <h2>교사용 가이드</h2>
+            <button class="icon-button" data-action="close-teacher-guide">×</button>
+          </header>
+          <div class="teacher-controls" id="teacherControls"></div>
+          <div class="teacher-summary" id="teacherSummary"></div>
+          <div class="teacher-grid" id="teacherGrid"></div>
+          <footer class="modal-footer">
+            <button data-action="close-teacher-guide">닫기</button>
           </footer>
         </div>
       </div>
