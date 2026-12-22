@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>개발자용 확인 화면 · 마피아 게임</title>
+  <link rel="icon" href="./assets/chibi/detective-female.webp">
+  <link rel="stylesheet" href="./dev.css">
+</head>
+<body>
+  <header class="dev-head">
+    <h1>개발자용 확인 화면</h1>
+    <p>가상 학생으로 칠판과 태블릿을 한 화면에서 확인합니다. 실제 교실의 방과는 연결되지 않습니다.</p>
+  </header>
+
+  <section class="controls" aria-label="게임 설정">
+    <label>진행 방식
+      <select id="playMode">
+        <option value="tablet">칠판 + 태블릿</option>
+        <option value="board">칠판만</option>
+        <option value="group">학생끼리 (칠판 없이)</option>
+      </select></label>
+    <label>인원 <input id="headcount" type="number" min="4" max="30" value="12" inputmode="numeric"></label>
+    <label>가상 학생
+      <select id="style">
+        <option value="random">제각각 고르기</option>
+        <option value="together">마피아끼리 표 모으기</option>
+        <option value="tie">일부러 동점 만들기</option>
+        <option value="some">셋 중 하나는 가만히</option>
+        <option value="idle">아무도 고르지 않기</option>
+      </select></label>
+    <label>속도
+      <select id="speed"><option value="1">실제 속도</option><option value="4" selected>4배</option><option value="20">20배</option></select></label>
+    <label class="check"><input id="autoPlay" type="checkbox" checked> 자동 진행</label>
+    <details class="roles"><summary>직업·규칙</summary>
+      <div class="roles-panel">
+        <div class="role-buttons"><button type="button" data-do="roles-recommend">인원에 맞게 추천</button><button type="button" data-do="roles-all">모든 직업 한 명씩</button></div>
+        <ul id="roleCounts"></ul>
+        <label>투표 후보 <select id="candidateCount"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>투표 탈락 <select id="votesOut"><option>1</option><option>2</option><option>3</option></select></label>
+        <label class="check"><input id="defenseOn" type="checkbox" checked> 최후 변론</label>
+        <label class="check"><input id="noKillVote" type="checkbox"> ‘아무도 죽이지 말자’</label>
+      </div>
+    </details>
+    <span class="spacer"></span>
+    <button type="button" class="primary" data-do="start" id="startButton">게임 시작</button>
+    <button type="button" data-do="end">끝내기</button>
+  </section>
+
+  <nav class="scenes" aria-label="장면으로 건너뛰기">
+    <span>장면으로 건너뛰기</span>
+    <button type="button" data-jump="role">역할 확인</button>
+    <button type="button" data-jump="night">밤</button>
+    <button type="button" data-jump="dawn">밤 결과</button>
+    <button type="button" data-jump="discuss">토론</button>
+    <button type="button" data-jump="nominate">지목</button>
+    <button type="button" data-jump="defense">최후 변론</button>
+    <button type="button" data-jump="vote">투표</button>
+    <button type="button" data-jump="verdict">탈락 발표</button>
+    <button type="button" data-jump="end">게임 끝</button>
+    <button type="button" data-do="skip">다음으로 ▸</button>
+    <strong id="now" role="status"></strong>
+  </nav>
+
+  <main class="desk">
+    <section class="left">
+      <div class="board" id="boardBox"></div>
+      <div class="table-box">
+        <table>
+          <thead><tr><th>학생</th><th>직업</th><th>상태</th><th>자동</th><th>화면</th><th>연결</th></tr></thead>
+          <tbody id="seatRows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="tablets" id="tablets" aria-label="학생 화면"></section>
+  </main>
+
+  <section class="check-box" aria-label="자동 검증">
+    <header>
+      <h2>자동 검증</h2>
+      <p>인원·직업·규칙·행동을 무작위로 바꿔 가며 게임을 끝까지 돌리고, 오류·멈춤·비밀 노출을 찾습니다.</p>
+      <label>판 수 <input id="checkGames" type="number" min="1" max="500" value="30" inputmode="numeric"></label>
+      <button type="button" class="primary" data-do="check" id="checkButton">검증 시작</button>
+    </header>
+    <div id="checkResult" role="status"></div>
+  </section>
+
+  <details class="log-box"><summary>오간 메시지 <small>최근 200개</small></summary><ol id="log"></ol></details>
+
+  <script src="./tablet-net.js"></script>
+  <script src="./dev.js"></script>
+</body>
+</html>

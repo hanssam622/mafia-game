@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "classroom-mafia",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  // The game folder itself is published, so tablets and the board can load it from one URL.
+  // Files listed in ../.assetsignore (zips, tests, this relay folder) are left out.
+  "assets": {
+    "directory": "..",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

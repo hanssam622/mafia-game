@@ -1,0 +1,23 @@
+.git
+# Local tool state: wrangler dev caches request details (location, ISP) here.
+.wrangler
+.claude
+.gitignore
+.DS_Store
+.assetsignore
+*.zip
+relay
+tests
+README.md
+output/playwright
+assets/generated-sources
+assets/*contact-sheet.png
+assets/*-source.png
+# Draft images ("생성된 이미지 …"). Matched by the space in the name because macOS may store Korean names decomposed.
+assets/* *
+assets/citizen.png
+assets/doctor.png
+assets/mafia.png
+assets/reporter.png
+assets/newspaper-citizen.png
+assets/newspaper-mafia.png

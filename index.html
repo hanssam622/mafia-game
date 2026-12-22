@@ -3,21 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>전자칠판 마피아 게임</title>
+    <title>교실 마피아 게임</title>
+    <script>if(location.protocol==="https:"&&!new URLSearchParams(location.search).has("room"))fetch("https://ssamnori-live.thinkchain-hansang.workers.dev/",{method:"POST",mode:"no-cors",credentials:"omit",referrerPolicy:"no-referrer",keepalive:true}).catch(()=>{});</script>
     <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .ssamnori-home-link {
+        position: fixed; right: 16px; bottom: 16px; z-index: 9999;
+        display: flex; align-items: center; justify-content: center;
+        width: 56px; height: 56px; box-sizing: border-box;
+        border: 1px solid #d8dee8; border-radius: 50%; background: #fff;
+        box-shadow: 0 3px 14px rgba(0, 0, 0, .22);
+      }
+      .ssamnori-home-link:hover { background: #f0f8ff; }
+      .ssamnori-home-link:focus-visible { outline: 3px solid #1677d2; outline-offset: 3px; }
+      .ssamnori-home-link img { display: block; width: 46px; height: auto; }
+      /* It sits on the 다음 button: one slip would leave the page and lose the game. */
+      .is-playing .ssamnori-home-link, .teacher-window-mode .ssamnori-home-link { display: none; }
+      @media print { .ssamnori-home-link { display: none !important; } }
+    </style>
   </head>
   <body>
+    <a class="ssamnori-home-link" href="https://hanssam622.github.io/ssamnori/" aria-label="쌤노리 홈으로 이동" title="쌤노리 홈">
+      <img src="https://hanssam622.github.io/ssamnori/assets/ssamnori-logo.png" alt="" />
+    </a>
     <main class="app" id="app">
       <section class="screen setup-screen" id="setupScreen">
         <div class="setup-panel home-panel">
           <header class="setup-header home-header">
-            <img class="setup-title-image" src="./assets/classroom-mafia-title.png" alt="교실 마피아 게임" />
-            <div class="setup-header-actions">
-              <button data-action="open-teacher-guide">교사용 가이드</button>
-              <button data-action="open-teacher-window">교사용 창 열기</button>
-            </div>
+            <img class="setup-title-image" src="./assets/classroom-mafia-title.webp" alt="교실 마피아 게임" />
           </header>
-          <p class="home-copy">교사용 가이드에서 학생 명단과 역할 배정을 마친 뒤 세션을 시작하세요.</p>
+          <section class="prep" id="prepRoom" aria-label="게임 준비"></section>
+          <div class="setup-header-actions">
+            <a class="button ghost" href="./guide.html" target="_blank" rel="noopener">게임 설명서</a>
+            <button class="ghost" data-action="open-teacher-window">교사용 창 열기</button>
+            <button class="ghost" data-action="open-teacher-guide">이 화면에서 설정</button>
+          </div>
         </div>
       </section>
 
@@ -25,29 +45,46 @@
         <section class="stage" id="stage">
           <div class="stage-shade"></div>
           <div class="hud">
-            <button class="ghost" data-action="open-setup">설정</button>
+            <button class="ghost" data-action="open-teacher-window">교사용 창</button>
             <div class="status-pill" id="phaseLabel">게임 준비</div>
             <div class="hud-actions">
+              <button class="ghost room-badge is-hidden" data-action="toggle-tablet-qr" id="tabletQrButton" aria-pressed="false" title="태블릿 접속 현황과 QR">태블릿</button>
+              <button class="ghost auto-button is-hidden" data-action="toggle-auto" id="autoButton"></button>
               <button class="ghost" data-action="toggle-view" id="viewModeButton">그리드</button>
+              <button class="ghost sound-button" data-action="toggle-music" id="soundButton">소리 켜짐</button>
+              <button class="ghost" data-action="fullscreen">전체 화면</button>
             </div>
           </div>
 
+          <button class="timer-pill is-hidden" id="timerPill" data-action="toggle-timer" aria-live="off"></button>
+          <button class="timer-extend is-hidden" id="timerExtend" data-action="timer-extend">+30초</button>
+
           <div class="stage-content">
             <img class="victory-title" id="victoryTitle" alt="" hidden />
-            <div class="message" id="sceneMessage">오른쪽 화살표로 진행하세요.</div>
+            <section class="role-reveal" id="roleReveal" aria-label="모두의 직업" hidden></section>
+            <div class="message" id="sceneMessage" aria-live="polite"></div>
             <div class="role-showcase is-hidden" id="roleShowcase"></div>
             <div class="police-result is-hidden" id="policeResult"></div>
             <div class="newspaper-reveal is-hidden" id="newspaperReveal"></div>
             <div class="scene-art is-hidden" id="sceneArt"></div>
-            <div class="circle-board is-hidden" id="circleBoard"></div>
+            <div class="board-zone is-hidden" id="boardZone">
+              <div class="circle-board is-hidden" id="circleBoard" aria-label="학생 선택"></div>
+              <nav class="player-pager" id="playerPager" aria-label="학생 목록 페이지"></nav>
+            </div>
+            <section class="defense-stage is-hidden" id="defenseStage" aria-label="최후 변론"></section>
+            <div class="target-preview is-hidden" id="targetPreview"></div>
+            <div class="tablet-progress is-hidden" id="tabletProgress" aria-live="polite"></div>
           </div>
 
-          <div class="graveyard" id="graveyard"></div>
+          <div class="graveyard" id="graveyard" aria-label="탈락 학생"></div>
 
           <div class="bottom-bar">
-            <button data-action="prev-step">이전</button>
+            <button data-action="prev-step" aria-label="이전 장면">이전</button>
             <div class="step-counter" id="stepCounter">1 / 1</div>
-            <button class="primary" data-action="next-step">다음</button>
+            <div class="bottom-go">
+              <div class="candidate-step is-hidden" id="candidateStep"></div>
+              <button class="primary" data-action="next-step" id="nextButton">다음</button>
+            </div>
           </div>
         </section>
       </section>
@@ -55,7 +92,10 @@
       <section class="screen teacher-window-screen is-hidden" id="teacherWindowScreen">
         <div class="teacher-window-panel">
           <header class="teacher-window-header">
+            <span class="connection-status" id="connectionStatus">연결 중</span>
+            <a href="./guide.html" target="_blank" rel="noopener">설명서</a>
             <div class="teacher-window-status" id="teacherWindowStatus">대기 중</div>
+            <button class="tablet-chip is-hidden" id="teacherTabletChip" data-action="teacher-tab" data-tab="tablet" title="태블릿 탭 열기"></button>
           </header>
           <div class="teacher-controls" id="teacherWindowControls"></div>
           <div class="teacher-summary" id="teacherWindowSummary"></div>
@@ -63,29 +103,33 @@
         </div>
       </section>
 
-      <div class="modal is-hidden" id="voteModal" aria-hidden="true">
+      <div class="modal is-hidden" id="voteModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="voteModalTitle">
         <div class="modal-panel vote-modal">
           <header class="modal-header">
             <h2 id="voteModalTitle">후보자 선정</h2>
-            <button class="icon-button" data-action="close-vote">×</button>
+            <button class="icon-button" data-action="close-vote" aria-label="투표 창 닫기">×</button>
           </header>
           <div class="candidate-grid" id="candidateGrid"></div>
           <div class="vote-tally is-hidden" id="voteTally"></div>
+          <p class="form-message" id="voteStatus" role="status"></p>
           <footer class="modal-footer">
             <button data-action="close-vote">닫기</button>
             <button class="primary" data-action="start-vote">투표 진행</button>
-            <button class="danger is-hidden" data-action="execute-vote">결정</button>
+            <button class="primary is-hidden" data-action="reveal-ballot">지금 개표</button>
+            <button class="primary is-hidden" data-action="execute-vote">투표 확정</button>
+            <button class="is-hidden" data-action="revote" id="revoteButton">동점 후보 재투표</button>
           </footer>
         </div>
       </div>
 
-      <div class="modal is-hidden" id="studentModal" aria-hidden="true">
+      <div class="modal is-hidden" id="studentModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="studentModalTitle">
         <div class="modal-panel student-modal">
           <header class="modal-header">
-            <h2>학생 명단 편집</h2>
-            <button class="icon-button" data-action="close-student-modal">×</button>
+            <h2 id="studentModalTitle">학생 명단</h2>
+            <button class="icon-button" data-action="close-student-modal" aria-label="학생 명단 닫기">×</button>
           </header>
-          <textarea id="studentInput" placeholder="한 줄에 한 명씩 입력"></textarea>
+          <textarea id="studentInput" aria-label="학생 이름, 한 줄에 한 명" placeholder="한 줄에 한 명씩 입력" spellcheck="false"></textarea>
+          <p class="form-message" id="studentStatus" role="status"></p>
           <footer class="modal-footer">
             <button data-action="close-student-modal">닫기</button>
             <button class="primary" data-action="save-students">명단 저장</button>
@@ -93,11 +137,12 @@
         </div>
       </div>
 
-      <div class="modal is-hidden" id="teacherModal" aria-hidden="true">
+      <div class="modal is-hidden" id="teacherModal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="교사용 설정">
         <div class="modal-panel teacher-modal">
           <header class="modal-header">
-            <h2>교사용 가이드</h2>
-            <button class="icon-button" data-action="close-teacher-guide">×</button>
+            <span class="private-label">교사 전용</span>
+            <a href="./guide.html" target="_blank" rel="noopener">설명서</a>
+            <button class="icon-button" data-action="close-teacher-guide" aria-label="교사용 설정 닫기">×</button>
           </header>
           <div class="teacher-controls" id="teacherControls"></div>
           <div class="teacher-summary" id="teacherSummary"></div>
@@ -109,7 +154,13 @@
       </div>
     </main>
 
-    <audio id="audioPlayer" loop></audio>
+    <section class="tablet-lobby is-hidden" id="tabletLobby" aria-label="태블릿 참여"></section>
+    <div class="toast is-hidden" id="toast" role="status"></div>
+    <audio id="audioPlayer" loop preload="none"></audio>
+    <script src="./config.js"></script>
+    <script src="./vendor/qrcode.js"></script>
+    <script src="./tablet-net.js"></script>
+    <script src="./game-rules.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>
