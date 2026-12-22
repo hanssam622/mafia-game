@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>교실 마피아 · 태블릿</title>
+    <link rel="stylesheet" href="./play.css" />
+  </head>
+  <body>
+    <main class="tablet-app" id="app" data-phase="night">
+      <header class="top-bar is-hidden" id="topBar">
+        <span class="room-chip" id="roomChip"></span>
+        <button class="ghost leave-button" data-action="leave">나가기</button>
+      </header>
+      <div class="connection-banner is-hidden" id="banner" role="status"></div>
+      <div class="timer-chip is-hidden" id="timerChip" aria-live="off"></div>
+      <section class="screen" id="screen" aria-live="polite"></section>
+      <footer class="info-bar is-hidden" id="infoBar">
+        <button class="info-button" id="infoButton" aria-describedby="infoHint">내 정보 보기</button>
+        <span id="infoHint">누르고 있는 동안만 보여요</span>
+      </footer>
+      <div class="info-sheet is-hidden" id="infoSheet" aria-hidden="true"></div>
+    </main>
+    <script src="./tablet-net.js"></script>
+    <script src="./play.js"></script>
+  </body>
+</html>

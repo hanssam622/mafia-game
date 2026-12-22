@@ -1,1 +1,8 @@
 .DS_Store
+relay/node_modules/
+relay/.wrangler/
+.wrangler/
+.claude/
+# Screenshots and review rounds, and packed copies of the game
+output/playwright/
+*.zip

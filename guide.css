@@ -1,0 +1,78 @@
+:root { font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: #233a30; background: #e9eeeb; font-size: 16px; line-height: 1.65; }
+* { box-sizing: border-box; letter-spacing: 0; }
+body { margin: 0; }
+a { color: #256848; text-underline-offset: 4px; }
+.guide-nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px; padding: 14px 20px; background: #fbfcfbf5; border-bottom: 1px solid #d3dfd7; }
+.guide-nav a { text-decoration: none; font-size: 14px; font-weight: 600; }
+button { padding: 8px 14px; border: 0; border-radius: 4px; background: #256848; color: white; font: inherit; font-size: 13px; cursor: pointer; }
+main { max-width: 900px; margin: 28px auto; }
+.page { padding: 44px 54px 24px; margin-bottom: 24px; background: white; scroll-margin-top: 90px; }
+.guide-cover { padding-bottom: 24px; }
+.guide-cover img { width: 440px; max-width: 90%; }
+.eyebrow { font-size: 11px; color: #768477; font-weight: 700; }
+h1 { font-size: 32px; line-height: 1.2; margin: 10px 0 12px; }
+h2 { font-size: 24px; margin: 0; }
+h3 { font-size: 17px; margin: 24px 0 8px; }
+p { margin: 8px 0 14px; }
+.section-heading { display: flex; gap: 16px; align-items: center; margin: 8px 0 18px; padding-top: 16px; border-top: 2px solid #256848; }
+.section-heading > span { color: #87998c; font-size: 22px; font-weight: 600; }
+.intro { color: #596c60; margin-bottom: 22px; }
+.steps { padding-left: 25px; }
+.steps li { padding: 3px 0 8px 8px; }
+.steps li::marker { color: #256848; font-weight: 700; }
+.steps p { font-size: 14px; margin: 4px 0 8px; }
+.notice { border-left: 3px solid #4b8868; background: #f0f5f1; padding: 14px 18px; font-size: 13px; margin: 22px 0; }
+footer { border-top: 1px solid #dce5df; padding-top: 14px; margin-top: 28px; font-size: 11px; color: #7b8a80; display: flex; justify-content: space-between; }
+.role-list { display: grid; gap: 12px; }
+.role-list article { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; padding-bottom: 10px; border-bottom: 1px solid #e0e7e2; break-inside: avoid; }
+.role-list img { width: 62px; height: 62px; object-fit: contain; }
+.role-list h3 { margin: 0 0 3px; }
+.role-list p { font-size: 14px; margin: 0; }
+.role-list small { font-size: 11px; color: #6f8176; font-weight: 500; margin-left: 8px; }
+.flow, .reveal-example { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 18px 0; margin: 16px 0; border-top: 1px solid #dce5df; border-bottom: 1px solid #dce5df; font-size: 14px; font-weight: 700; }
+.flow b, .reveal-example b { color: #a6b5ac; }
+.correct { color: #216a43; }
+.wrong { color: #b32942; }
+.win-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 20px 0; }
+.win-rules h3 { margin: 0 0 6px; }
+.win-rules p { font-size: 14px; }
+ul { padding-left: 22px; font-size: 14px; }
+li { margin-bottom: 8px; }
+code, kbd { font-family: inherit; font-size: .95em; background: #eef2ef; padding: 1px 5px; border-radius: 3px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 20px 0; }
+caption { text-align: left; font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+th, td { border-bottom: 1px solid #d5e0d8; padding: 10px; text-align: left; vertical-align: top; }
+th { background: #eef4ef; }
+dt { font-size: 14px; font-weight: 700; margin: 15px 0 4px; }
+dd { font-size: 13px; margin: 0; color: #5c6c61; }
+@media (max-width: 650px) { .page { padding: 24px; } main { margin: 0; } .guide-nav { gap: 12px; padding: 10px; } h2 { font-size: 22px; } .win-rules { grid-template-columns: 1fr; } .role-list { gap: 18px; } }
+@page { size: A4; margin: 13mm 14mm; }
+@media print {
+  :root { font-size: 10.5pt; line-height: 1.5; background: white; }
+  .guide-nav { display: none; }
+  main { max-width: none; margin: 0; }
+  .page { padding: 0; margin: 0; break-after: page; }
+  .page:last-child { break-after: auto; }
+  .guide-cover { padding-bottom: 8px; }
+  .guide-cover img { width: 330px; }
+  .guide-cover p { margin: 5px 0; }
+  h1 { font-size: 24pt; }
+  h2 { font-size: 19pt; }
+  h3 { font-size: 12pt; margin: 16px 0 7px; }
+  .section-heading { padding-top: 10px; margin-bottom: 12px; }
+  .intro { margin-bottom: 14px; }
+  .steps p, .role-list p, ul, .win-rules p { font-size: 10pt; }
+  .steps li { padding-bottom: 2px; }
+  .notice { font-size: 9pt; margin: 14px 0; padding: 10px 14px; print-color-adjust: exact; }
+  .role-list { gap: 9px; }
+  .role-list article { grid-template-columns: 54px 1fr; gap: 12px; padding-bottom: 8px; }
+  .role-list img { width: 52px; height: 52px; }
+  .role-list h3 { margin: 0 0 4px; font-size: 12pt; }
+  .role-list small { font-size: 8pt; }
+  footer { margin-top: 18px; font-size: 8pt; padding-top: 10px; }
+  dt { font-size: 10pt; margin-top: 11px; }
+  dd, table { font-size: 9pt; }
+  th, td { padding: 8px; }
+  .flow, .reveal-example { font-size: 10pt; padding: 12px 0; }
+  p, li, article, table, .notice { break-inside: avoid; }
+}

@@ -1,0 +1,6 @@
+# Cloudflare static asset headers. Pictures and sounds rarely change, so let browsers reuse them
+# for an hour without asking again, then refresh quietly in the background.
+/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/vendor/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
