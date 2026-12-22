@@ -49,6 +49,7 @@
             <div class="status-pill" id="phaseLabel">게임 준비</div>
             <div class="hud-actions">
               <button class="ghost room-badge is-hidden" data-action="toggle-tablet-qr" id="tabletQrButton" aria-pressed="false" title="태블릿 접속 현황과 QR">태블릿</button>
+              <button class="ghost auto-button is-hidden" data-action="toggle-auto" id="autoButton"></button>
               <button class="ghost" data-action="toggle-view" id="viewModeButton">그리드</button>
               <button class="ghost sound-button" data-action="toggle-music" id="soundButton">소리 켜짐</button>
               <button class="ghost" data-action="fullscreen">전체 화면</button>
@@ -80,7 +81,10 @@
           <div class="bottom-bar">
             <button data-action="prev-step" aria-label="이전 장면">이전</button>
             <div class="step-counter" id="stepCounter">1 / 1</div>
-            <button class="primary" data-action="next-step" id="nextButton">다음</button>
+            <div class="bottom-go">
+              <div class="candidate-step is-hidden" id="candidateStep"></div>
+              <button class="primary" data-action="next-step" id="nextButton">다음</button>
+            </div>
           </div>
         </section>
       </section>

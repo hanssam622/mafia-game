@@ -40,6 +40,48 @@ test('zero, tied, excessive and noninteger votes never eliminate a student', () 
   assert.deepEqual(rules.nominees({ a: 'A', b: 'A', c: 'A', d: 'B', e: 'C', f: 'D', g: 'E', h: 'F' }), ['A']);
   assert.deepEqual(rules.nominees({ a: 'A', b: 'B', c: 'C', d: 'D', e: 'E', f: 'F' }), ['A', 'B', 'C', 'D', 'E', 'F']);
 });
+test('nominations drawn by the board: ties over the cap by lot, single names step back', () => {
+  assert.deepEqual(rules.nominees({ a: 'A', b: 'B', c: 'C', d: 'D', e: 'E' }, 2, 3, () => 0).length, 2);
+  assert.deepEqual(rules.nominees({ a: 'A', b: 'A', c: 'B', d: 'B', e: 'C' }, 3, 4, Math.random), ['A', 'B']);
+  // One name alone would leave no choice, so a single nomination still counts then.
+  assert.deepEqual(rules.nominees({ a: 'A', b: 'A', c: 'B' }, 2, 3, Math.random), ['A', 'B']);
+});
+test('soldier survives one attack; doctor first, bodyguard after; roleblocker does not matter', () => {
+  const army = { ...roles, C: 'soldier' };
+  assert.deepEqual(night({ roles: army }), { attacked: 'C', died: '', saved: false, bodyguardSaved: false, bodyguardName: '', soldierSaved: true });
+  assert.equal(night({ roles: army, soldierUsed: ['C'] }).died, 'C');
+  assert.equal(night({ roles: army, protectedName: 'C' }).soldierSaved, undefined);
+  assert.equal(night({ roles: army, bodyguardTarget: 'C' }).died, '');
+  assert.equal(night({ roles: army, blockedName: 'C' }).soldierSaved, true);
+});
+test('spy counts for parity but does not attack; without attackers the citizens win', () => {
+  const team = { ...roles, C: 'spy' };
+  assert.equal(night({ roles: team, pendingKill: 'P', blockedName: 'M' }), null);
+  assert.equal(rules.winner(students, team, new Set(['M'])), 'citizen');
+  assert.equal(rules.winner(['M', 'C', 'P', 'D'], team, new Set()), 'mafia');
+  assert.ok(rules.validateRoster(students, { ...roles, M: 'spy' }, {}));
+});
+test('priest revives one dead student, once, unless blocked or dead', () => {
+  const church = { ...roles, P: 'priest' };
+  const pray = (over = {}, priests) => rules.resolveRevival({ students, roles: church, dead: new Set(['C']), reviveTarget: 'C', blockedName: '', priestUsed: [], ...over }, priests);
+  assert.deepEqual(pray(), { name: 'C', by: 'P' });
+  assert.equal(pray({ priestUsed: ['P'] }), null);
+  assert.equal(pray({ blockedName: 'P' }), null);
+  assert.equal(pray({ dead: new Set(['C', 'P']) }), null);
+  assert.equal(pray({ reviveTarget: 'D' }), null);
+  assert.equal(pray({}, ['D']), null);
+});
+test('recommended roles always make a valid game', () => {
+  for (let total = 4; total <= 60; total += 1) {
+    const counts = rules.recommendedRoles(total);
+    const names = Array.from({ length: total }, (_, i) => `N${i}`);
+    const dealt = {}; let i = 0;
+    Object.entries(counts).forEach(([role, count]) => { for (let k = 0; k < count; k += 1) { dealt[names[i]] = role; i += 1; } });
+    assert.ok(total - i >= 2, `${total}: two plain citizens`);
+    names.slice(i).forEach((name) => { dealt[name] = 'citizen'; });
+    assert.equal(rules.validateRoster(names, dealt, {}), '', String(total));
+  }
+});
 test('godfather is mafia for parity; eliminating all mafia wins for town', () => {
   assert.equal(rules.winner(['A', 'B'], { A: 'godfather', B: 'doctor' }, new Set()), 'mafia');
   assert.equal(rules.winner(students, roles, new Set(['M'])), 'citizen');

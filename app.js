@@ -38,8 +38,41 @@ const ROLES = {
     label: "방해꾼", team: "citizen", defaultCount: 1,
     description: "한 명의 야간 능력을 막습니다. 마지막 마피아도 막을 수 있습니다.",
     male: "./assets/chibi/roleblocker-male.webp", female: "./assets/chibi/roleblocker-female.webp"
+  },
+  spy: {
+    label: "스파이", team: "mafia", defaultCount: 1,
+    description: "마피아 편입니다. 매일 밤 한 명의 정확한 직업을 알아냅니다.",
+    male: "./assets/chibi/spy-male.webp", female: "./assets/chibi/spy-female.webp"
+  },
+  soldier: {
+    label: "군인", team: "citizen", defaultCount: 1,
+    description: "마피아의 습격을 한 번 버텨 냅니다. 버텨 내면 정체가 공개됩니다.",
+    male: "./assets/chibi/soldier-male.webp", female: "./assets/chibi/soldier-female.webp"
+  },
+  medium: {
+    label: "영매", team: "citizen", defaultCount: 1,
+    description: "밤마다 탈락한 사람의 진짜 직업을 알게 됩니다.",
+    male: "./assets/chibi/medium-male.webp", female: "./assets/chibi/medium-female.webp"
+  },
+  priest: {
+    label: "성직자", team: "citizen", defaultCount: 1,
+    description: "게임에서 딱 한 번, 탈락한 사람을 되살립니다.",
+    male: "./assets/chibi/priest-male.webp", female: "./assets/chibi/priest-female.webp"
+  },
+  detective: {
+    label: "탐정", team: "citizen", defaultCount: 1,
+    description: "고른 사람이 그날 밤 누구를 골랐는지 알아냅니다.",
+    male: "./assets/chibi/detective-male.webp", female: "./assets/chibi/detective-female.webp"
+  },
+  clown: {
+    label: "광대", team: "solo", defaultCount: 1,
+    description: "누구의 편도 아닙니다. 투표로 탈락하면 혼자 승리합니다.",
+    male: "./assets/chibi/clown-male.webp", female: "./assets/chibi/clown-female.webp"
   }
 };
+
+const TEAM_ORDER = ["mafia", "solo", "citizen"];
+const TEAM_LABELS = { mafia: "마피아 진영", citizen: "시민 진영", solo: "혼자 이기는 직업" };
 
 const ROLE_KEYS = Object.keys(ROLES);
 const ASSIGNABLE_ROLES = ROLE_KEYS.filter((role) => role !== "citizen");
@@ -52,7 +85,13 @@ const DEFAULT_ENABLED_ROLES = {
   reporter: true,
   doctor: true,
   bodyguard: false,
-  roleblocker: false
+  roleblocker: false,
+  spy: false,
+  soldier: false,
+  medium: false,
+  priest: false,
+  detective: false,
+  clown: false
 };
 
 const SAVE_VERSION = 4;
@@ -66,6 +105,13 @@ const TIMER_KINDS = [
   ["night", "밤 선택", true]
 ];
 const TIMER_CHOICES = [0, 15, 30, 45, 60, 90, 120, 180, 300, 420, 600];
+// With 자동 진행 on, a part without a timer of its own still ends at some point.
+const AUTO_TIMERS = { discuss: 180, nominate: 60, defense: 60, vote: 60, night: 60, role: 90 };
+// 투표 후보 수: set before the game; the teacher may put up more or fewer on the day.
+const CANDIDATES_MIN = 2;
+const CANDIDATES_MAX = 6;
+// Three or four is what we recommend: enough to talk about, few enough that votes do not scatter.
+const CANDIDATES_DEFAULT = 3;
 const DEFAULT_TIMERS = Object.fromEntries(TIMER_KINDS.map(([key]) => [key, 0]));
 const TARGET_SELECTION_MODES = new Set([
   "roleblockTarget",
@@ -73,8 +119,23 @@ const TARGET_SELECTION_MODES = new Set([
   "policeCheck",
   "reporterReveal",
   "doctorSave",
-  "bodyguardSave"
+  "bodyguardSave",
+  "spyCheck",
+  "detectiveCheck",
+  "priestRevive"
 ]);
+// How each night choice is stored, and what it is called on the board.
+const TARGET_FIELDS = {
+  roleblockTarget: ["blockedName", "방해 대상"],
+  mafiaTarget: ["pendingKill", "습격 대상"],
+  policeCheck: ["policeTarget", "조사 대상"],
+  reporterReveal: ["reporterTarget", "취재 대상"],
+  doctorSave: ["protectedName", "치료 대상"],
+  bodyguardSave: ["bodyguardTarget", "경호 대상"],
+  spyCheck: ["spyTarget", "정체를 알아낼 사람"],
+  detectiveCheck: ["detectiveTarget", "추적 대상"],
+  priestRevive: ["reviveTarget", "되살릴 사람"]
+};
 
 const AUDIO_ASSETS = {
   night: "./assets/audio/night-dark-ambient.mp3",
@@ -92,11 +153,18 @@ const ROLE_ART = {
   reporter: { male: "./assets/reporter-male-cutout.webp", female: "./assets/reporter-female-cutout.webp" },
   doctor: { male: "./assets/doctor-male-cutout.webp", female: "./assets/doctor-female-cutout.webp" },
   bodyguard: { male: "./assets/bodyguard-male-cutout.webp", female: "./assets/bodyguard-female-cutout.webp" },
-  roleblocker: { male: "./assets/roleblocker-male-cutout.webp", female: "./assets/roleblocker-female-cutout.webp" }
+  roleblocker: { male: "./assets/roleblocker-male-cutout.webp", female: "./assets/roleblocker-female-cutout.webp" },
+  spy: { male: "./assets/spy-male-cutout.webp", female: "./assets/spy-female-cutout.webp" },
+  soldier: { male: "./assets/soldier-male-cutout.webp", female: "./assets/soldier-female-cutout.webp" },
+  medium: { male: "./assets/medium-male-cutout.webp", female: "./assets/medium-female-cutout.webp" },
+  priest: { male: "./assets/priest-male-cutout.webp", female: "./assets/priest-female-cutout.webp" },
+  detective: { male: "./assets/detective-male-cutout.webp", female: "./assets/detective-female-cutout.webp" },
+  clown: { male: "./assets/clown-male-cutout.webp", female: "./assets/clown-female-cutout.webp" }
 };
 
 // Tablet nights run every team at once. `field` is where the team's agreed target lands,
-// so the existing night resolution and morning reveal work unchanged.
+// so the existing night resolution and morning reveal work unchanged. `alone` roles do not
+// agree on one target: each spy or detective learns about their own pick.
 const TABLET_ACTIONS = {
   roleblocker: { mode: "roleblockTarget", field: "blockedName", prompt: "오늘 밤 능력을 막을 사람을 고르세요." },
   mafiaTeam: { mode: "mafiaTarget", field: "pendingKill", prompt: "오늘 밤 습격할 사람을 고르세요." },
@@ -104,7 +172,17 @@ const TABLET_ACTIONS = {
   reporter: { mode: "reporterReveal", field: "reporterTarget", prompt: "실제 직업을 신문에 폭로할 사람을 고르세요." },
   doctor: { mode: "doctorSave", field: "protectedName", prompt: "마피아의 습격에서 살릴 사람을 고르세요." },
   bodyguard: { mode: "bodyguardSave", field: "bodyguardTarget", prompt: "대신 지켜줄 사람을 고르세요." },
+  spy: { mode: "spyCheck", field: "", alone: true, prompt: "정확한 직업을 알아낼 사람을 고르세요.", hint: "알아낸 직업은 밤이 끝나면 '밤 결과 확인'을 누르고 있으면 보여요." },
+  detective: { mode: "detectiveCheck", field: "", alone: true, prompt: "오늘 밤 누구를 고르는지 지켜볼 사람을 고르세요.", hint: "결과는 밤이 끝나면 '밤 결과 확인'을 누르고 있으면 보여요. 시민도 밤마다 한 명을 고른다는 것을 기억하세요." },
+  priest: { mode: "priestRevive", field: "", prompt: "되살릴 친구(묘비)를 고르세요. 아껴 두려면 살아 있는 친구를 고르세요.", hint: "게임에서 딱 한 번만 되살릴 수 있어요." },
   citizen: { mode: "", field: "", prompt: "가장 의심되는 사람을 고르세요.", hint: "시민도 밤마다 한 명을 골라요. 누가 능력자인지 들키지 않게 하기 위해서예요." }
+};
+
+// Roles whose night looks like a citizen's on the tablet, but who have something to know.
+const ROLE_HINTS = {
+  medium: "밤에는 의심되는 사람을 골라요. 탈락한 친구의 진짜 직업은 밤이 끝나면 '밤 결과 확인'에 나와요.",
+  soldier: "밤에는 의심되는 사람을 골라요. 첫 습격은 저절로 버텨 내요.",
+  clown: "밤에는 아무나 골라요. 낮에 의심을 받아 투표로 탈락하면 이겨요. 습격으로 탈락하면 이기지 못해요."
 };
 
 const TABLET_STATUS_LABELS = {
@@ -118,7 +196,6 @@ const TABLET_STATUS_LABELS = {
 };
 
 // The board keeps its tablet room for a school day, so a closed or reloaded board gets the same number back.
-const TABLET_ROOM_STORAGE = "mafiaTabletRoom";
 const TABLET_ROOM_LIFETIME = 11 * 60 * 60 * 1000;
 const TYPED_NAME_LIMIT = 12;
 
@@ -150,8 +227,19 @@ const state = {
   noKillVote: false,
   // Speed mode: how many students one vote eliminates (the most voted 1, 2 or 3).
   votesOut: 1,
+  // How many students the nominations put up for the vote (one more when tied). Few candidates keep
+  // the citizens' votes together, so a mafia team voting as one cannot win with a handful of votes.
+  candidateCount: CANDIDATES_DEFAULT,
   // Before the vote each candidate speaks in turn, shown full-body on the board.
   defenseOn: true,
+  // The game moves on by itself; with voice, the board reads its lines aloud (자동 진행).
+  autoPlay: false,
+  voiceOn: true,
+  // A dark plate behind the board's lines and names, for rooms where the outline alone is hard to read.
+  captionPlate: false,
+  autoPaused: false,
+  // Players without a board (학생끼리): "auto" deals a mix that suits the number of players.
+  rolePlan: "auto",
   // Seconds per timed part (TIMER_KINDS); 0 is off.
   timers: { ...DEFAULT_TIMERS },
   // Roles students say they have ("나는 경찰이다"). Anyone may lie; only the reporter's article proves one.
@@ -163,6 +251,8 @@ const state = {
   voteSeats: 1,
   // Set during a tie revote: whether "아무도 죽이지 말자" was among the tied.
   voteRevote: null,
+  // Revotes held for the present vote: 자동 진행 allows one, then nobody else leaves.
+  revotes: 0,
   roles: {},
   enabledRoles: { ...DEFAULT_ENABLED_ROLES },
   roleCounts: {},
@@ -175,6 +265,8 @@ const state = {
   reporterPublished: false,
   viewMode: "grid",
   selectedVoteCandidates: new Set(),
+  // Today only: how many the teacher asked for (0: as set) and whom they took off the list.
+  candidateToday: { count: 0, out: [] },
   votes: new Map(),
   voteResolved: false,
   voteOutcome: null,
@@ -185,6 +277,16 @@ const state = {
   protectedName: "",
   bodyguardTarget: "",
   blockedName: "",
+  spyTarget: "",
+  detectiveTarget: "",
+  reviveTarget: "",
+  // Soldiers who have already survived an attack, priests who have already revived someone.
+  soldierUsed: [],
+  priestUsed: [],
+  // The student a priest brought back this morning: { name, by, shown }.
+  revival: null,
+  // Clowns who were voted out, which is how they win.
+  clownWinners: [],
   nightResolved: false,
   nightOutcome: null,
   nightAttackShownKey: "",
@@ -236,6 +338,7 @@ const els = {
   targetPreview: document.querySelector("#targetPreview"),
   graveyard: document.querySelector("#graveyard"),
   stepCounter: document.querySelector("#stepCounter"),
+  candidateStep: document.querySelector("#candidateStep"),
   viewModeButton: document.querySelector("#viewModeButton"),
   setupStudentGrid: document.querySelector("#setupStudentGrid"),
   studentCount: document.querySelector("#studentCount"),
@@ -251,6 +354,7 @@ const els = {
   defenseStage: document.querySelector("#defenseStage"),
   timerPill: document.querySelector("#timerPill"),
   timerExtend: document.querySelector("#timerExtend"),
+  autoButton: document.querySelector("#autoButton"),
   candidateGrid: document.querySelector("#candidateGrid"),
   voteTally: document.querySelector("#voteTally"),
   tabletLobby: document.querySelector("#tabletLobby"),
@@ -261,7 +365,17 @@ const els = {
   dayMusic: document.querySelector("#dayMusic")
 };
 
-const isTeacherWindow = new URLSearchParams(window.location.search).get("teacher") === "1";
+const pageParams = new URLSearchParams(window.location.search);
+const isTeacherWindow = pageParams.get("teacher") === "1";
+// 학생끼리: play.html runs this page unseen on the host's device and talks to it (startEngine).
+const isEngine = pageParams.get("engine") === "1";
+// dev.html (개발자용 확인 화면) runs boards side by side without touching the real saved games.
+const DEV_NAME = /^[a-z0-9-]{1,20}$/.test(pageParams.get("dev") || "") ? pageParams.get("dev") : "";
+const STORE = `${DEV_NAME ? `dev-${DEV_NAME}-` : ""}${isEngine ? "group-" : ""}`;
+const STATE_STORAGE = `${STORE}mafiaGameState`;
+const TABLET_ROOM_STORAGE = `${STORE}mafiaTabletRoom`;
+// The running game of a room without a board, so the host's phone can reload and carry on.
+const GAME_STORAGE = `${STORE}mafiaRunningGame`;
 let teacherWindow = null;
 let teacherTab = "students";
 let teacherPage = 0;
@@ -343,13 +457,18 @@ function syncActiveStudents() {
 function loadState() {
   let saved = {};
   try {
-    const parsed = JSON.parse(localStorage.getItem("mafiaGameState") || "{}");
+    const parsed = JSON.parse(localStorage.getItem(STATE_STORAGE) || "{}");
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) saved = parsed;
   } catch { notify("저장된 설정을 읽지 못했습니다. 새 명단으로 시작할 수 있습니다."); }
   state.roster = cleanNames(saved.students);
-  state.playMode = saved.playMode === "tablet" ? "tablet" : "board";
-  state.joinMode = saved.joinMode === "roster" ? "roster" : "type";
-  state.candidateMode = saved.candidateMode === "teacher" ? "teacher" : "students";
+  state.playMode = isEngine ? "group" : saved.playMode === "tablet" ? "tablet" : "board";
+  state.joinMode = !isEngine && saved.joinMode === "roster" ? "roster" : "type";
+  state.candidateMode = !isEngine && saved.candidateMode === "teacher" ? "teacher" : "students";
+  state.candidateCount = isCandidateCount(saved.candidateCount) ? saved.candidateCount : CANDIDATES_DEFAULT;
+  state.autoPlay = saved.autoPlay === true;
+  state.voiceOn = saved.voiceOn !== false;
+  state.captionPlate = saved.captionPlate === true;
+  state.rolePlan = saved.rolePlan === "custom" ? "custom" : "auto";
   state.noKillVote = saved.noKillVote === true;
   state.votesOut = [1, 2, 3].includes(saved.votesOut) ? saved.votesOut : 1;
   state.defenseOn = saved.defenseOn !== false;
@@ -384,7 +503,7 @@ function loadState() {
 
 function saveState() {
   if (isTeacherWindow) return;
-  try { localStorage.setItem("mafiaGameState", JSON.stringify({
+  try { localStorage.setItem(STATE_STORAGE, JSON.stringify({
     version: SAVE_VERSION,
     students: state.roster,
     joinMode: state.joinMode,
@@ -392,6 +511,11 @@ function saveState() {
     noKillVote: state.noKillVote,
     votesOut: state.votesOut,
     defenseOn: state.defenseOn,
+    candidateCount: state.candidateCount,
+    autoPlay: state.autoPlay,
+    voiceOn: state.voiceOn,
+    captionPlate: state.captionPlate,
+    rolePlan: state.rolePlan,
     timers: state.timers,
     roles: state.roles,
     enabledRoles: state.enabledRoles,
@@ -414,6 +538,7 @@ function saveState() {
       renderPrepRoom();
       renderTabletLobby();
       renderTabletProgress();
+      reportEngine();
       if (!els.teacherModal.classList.contains("is-hidden")) renderTeacherGuide();
     });
   }
@@ -421,7 +546,7 @@ function saveState() {
 
 function sendSnapshot() {
   if (isTeacherWindow || !teacherWindow || teacherWindow.closed) return;
-  const snapshot = { ...state, steps: STEPS };
+  const snapshot = { ...state, steps: STEPS, candidatesEditable: candidatesEditable() };
   for (const field of ["dead", "publicDead", "revealed", "selectedVoteCandidates", "votes"]) snapshot[field] = [...state[field]];
   teacherWindow.postMessage({ type: "mafia:snapshot", snapshot }, "*");
 }
@@ -503,7 +628,12 @@ function hasAliveRole(role) {
 }
 
 function hasAliveMafia() {
-  return state.students.some((name) => !state.dead.has(name) && isMafiaRole(state.roles[name]));
+  return aliveMafiaMembers().length > 0;
+}
+
+// Priests who still have their one revival.
+function readyPriests() {
+  return state.students.filter((name) => state.roles[name] === "priest" && !state.dead.has(name) && !state.priestUsed.includes(name));
 }
 
 function roleTurn(role, mode, wakeMessage, actionMessage) {
@@ -535,15 +665,22 @@ function boardNightSteps() {
   steps.push(...roleTurn("roleblocker", "roleblockTarget", "방해꾼은 고개를 들어 주세요.", "오늘 밤 능력을 막을 학생을 선택해 주세요."));
   if (hasAliveMafia()) {
     steps.push(
-      { phase: "night", role: "mafia", message: "마피아 진영은 고개를 들어 주세요." },
+      { phase: "night", role: "mafia", message: state.round === 1 ? "마피아 진영은 고개를 들어 서로 누구인지 확인하세요." : "마피아 진영은 고개를 들어 주세요." },
       { phase: "night", abilityRole: "mafiaTeam", mode: "mafiaTarget", message: "의논 후 누구를 습격할지 선택해 주세요." },
       { phase: "night", message: "고개를 숙이세요." }
     );
   }
+  steps.push(...roleTurn("spy", "spyCheck", "스파이는 고개를 들어 주세요.", "누구의 정확한 직업을 알아낼지 선택해 주세요."));
   steps.push(...roleTurn("police", "policeCheck", "경찰은 고개를 들어 주세요.", "누구의 마피아 여부를 조사할지 선택해 주세요."));
   steps.push(...roleTurn("reporter", "reporterReveal", "기자는 고개를 들어 주세요.", "누구의 실제 직업을 폭로할지 선택해 주세요."));
   steps.push(...roleTurn("doctor", "doctorSave", "의사는 고개를 들어 주세요.", "마피아의 습격에서 살릴 학생을 선택해 주세요."));
   steps.push(...roleTurn("bodyguard", "bodyguardSave", "경호원은 고개를 들어 주세요.", "대신 지켜줄 학생을 선택해 주세요."));
+  if (state.dead.size && readyPriests().length) {
+    steps.push(...roleTurn("priest", "priestRevive", "성직자는 고개를 들어 주세요.", "되살릴 학생을 선택해 주세요. 게임에서 한 번만 할 수 있습니다."));
+  }
+  if (state.dead.size) steps.push(...roleTurn("medium", "mediumView", "영매는 고개를 들어 주세요.", "탈락한 학생들의 진짜 직업입니다."));
+  // Last, when everyone else has chosen.
+  steps.push(...roleTurn("detective", "detectiveCheck", "탐정은 고개를 들어 주세요.", "오늘 밤 누구를 골랐는지 알아낼 학생을 선택해 주세요."));
   return steps;
 }
 
@@ -562,49 +699,56 @@ function morningSteps() {
   return steps;
 }
 
-function resetGameplayState() {
-  state.dead.clear();
-  state.publicDead.clear();
-  state.revealed.clear();
-  state.reporterTarget = "";
-  state.reporterPublished = false;
+// What one night and day leave behind; every round starts without it.
+function resetRound() {
+  Object.values(TARGET_FIELDS).forEach(([field]) => { state[field] = ""; });
   state.stepIndex = 0;
-  state.round = 1;
-  state.pendingKill = "";
-  state.protectedName = "";
-  state.bodyguardTarget = "";
-  state.blockedName = "";
+  state.reporterPublished = false;
+  state.revival = null;
   state.nightResolved = false;
   state.nightOutcome = null;
   state.nightAttackShownKey = "";
   state.nightRevealStep = 0;
+  state.selectedVoteCandidates.clear();
+  state.candidateToday = { count: 0, out: [] };
+  state.votes.clear();
   state.voteResolved = false;
   state.voteOutcome = null;
   state.voteRevealStep = 0;
   state.pendingVictory = "";
-  state.endScreen = "team";
-  state.lastEffectKey = "";
-  state.focusedPlayerIndex = 0;
-  state.focusedSelectionMode = "";
-  state.policeTarget = "";
   state.reviewFloor = 0;
-  playerPage = 0;
-  state.selectedVoteCandidates.clear();
-  state.votes.clear();
-  state.declared = Object.create(null);
   state.defense = { round: 0, order: [], index: 0 };
   state.voteLocked = [];
   state.voteSeats = state.votesOut;
   state.voteRevote = null;
+  state.revotes = 0;
   pendingRevote = null;
-  // Seats (claims) outlive a game; what happened in the game does not.
-  const fresh = newTabletState();
-  for (const field of ["acked", "notes", "night", "nominate", "ballot"]) state.tablet[field] = fresh[field];
 }
 
-function resetSession() {
+function resetGameplayState() {
+  resetRound();
+  state.dead.clear();
+  state.publicDead.clear();
+  state.revealed.clear();
+  state.round = 1;
+  state.endScreen = "team";
+  state.lastEffectKey = "";
+  state.focusedPlayerIndex = 0;
+  state.focusedSelectionMode = "";
+  state.soldierUsed = [];
+  state.priestUsed = [];
+  state.clownWinners = [];
+  state.autoPaused = false;
+  playerPage = 0;
+  state.declared = Object.create(null);
+  // Seats (claims) outlive a game; what happened in the game does not.
+  const fresh = newTabletState();
+  for (const field of TABLET_GAME_FIELDS) state.tablet[field] = fresh[field];
+}
+
+function resetSession(sure = false) {
   const finished = ["mafia", "citizen"].includes(state.phase);
-  if (state.sessionActive && !finished && !window.confirm("진행 중인 게임을 끝낼까요? 학생 명단과 배정은 유지됩니다.")) return;
+  if (sure !== true && state.sessionActive && !finished && !window.confirm("진행 중인 게임을 끝낼까요? 학생 명단과 배정은 유지됩니다.")) return;
   // A finished game is followed by a new one with new roles. Ending mid-game keeps the roles,
   // so the class can replay a game that went wrong without everyone learning a new role.
   if (finished) {
@@ -692,6 +836,7 @@ function rolePlanProblem(counts) {
   if (total > 60) return "한 게임에는 최대 60명까지 참여할 수 있습니다.";
   if (counts.citizen < 0) return `직업 수(${total - counts.citizen}명)가 학생 수(${total}명)보다 많습니다. 직업 설정에서 줄여 주세요.`;
   const mafia = Object.keys(counts).filter((role) => ROLES[role].team === "mafia").reduce((sum, role) => sum + counts[role], 0);
+  if (mafia && !counts.mafia && !counts.godfather) return "스파이만으로는 시작할 수 없습니다. 마피아나 대부를 한 명 이상 정해 주세요.";
   if (!mafia) return "마피아 진영을 한 명 이상 정해 주세요.";
   if (mafia >= total - mafia) return "마피아 진영은 시민 진영보다 적어야 합니다. 직업 설정에서 마피아 수를 줄여 주세요.";
   return "";
@@ -782,6 +927,7 @@ function renderTeacherControls(target) {
       <div class="teacher-action-row">
         ${!isTeacherWindow && (state.sessionActive || state.rolesDealt) && tabHasSecrets()
           ? `<button class="secret-toggle${boardSecretsShown ? " is-shown" : ""}" data-action="toggle-board-secrets" aria-pressed="${boardSecretsShown}">${boardSecretsShown ? ICONS.eyeOff : ICONS.eye}<span>${boardSecretsShown ? "직업 가리기" : "직업 보기"}</span></button>` : ""}
+        ${state.sessionActive && candidatesEditable() ? candidateStepHtml().replace('class="rule-seg ', 'class="rule-seg is-light ') : ""}
         ${state.sessionActive ? '<button class="danger" data-action="new-session">게임 끝내기</button>' : '<button data-action="open-student-modal">명단 편집</button><button class="primary" data-action="start-game">게임 시작</button>'}
       </div>
     </div>
@@ -815,7 +961,7 @@ function renderTeacherControls(target) {
           </div>
         `;
       }).join("")}
-      <footer class="config-footer"><span class="role-summary">${escapeHTML(roleSummaryText())}</span><button class="primary" data-action="random-roles" ${state.sessionActive ? "disabled" : ""}>랜덤 배정</button></footer>
+      <footer class="config-footer"><span class="role-summary">${escapeHTML(roleSummaryText())}</span><button data-action="recommend-roles" ${state.sessionActive || state.students.length < 4 ? "disabled" : ""}>인원에 맞게 추천</button><button class="primary" data-action="random-roles" ${state.sessionActive ? "disabled" : ""}>랜덤 배정</button></footer>
     </div>
     <div class="rules-panel ${teacherTab !== "rules" ? "is-hidden" : ""}">${rulesPanelHtml()}</div>
     <div class="audio-settings ${teacherTab !== "audio" ? "is-hidden" : ""}">
@@ -867,6 +1013,23 @@ function setRoleCount(role, value) {
   state.rolesDealt = false;
   saveState();
   renderPrepRoom();
+}
+
+// Switches roles on and sets their numbers to suit how many students play.
+function recommendRoles() {
+  if (!canEditSetup()) return;
+  applyRecommendedRoles();
+  state.rolesDealt = false;
+  saveState();
+  renderSetup();
+}
+
+function applyRecommendedRoles() {
+  const counts = GameRules.recommendedRoles(state.students.length);
+  ASSIGNABLE_ROLES.forEach((role) => {
+    state.enabledRoles[role] = Boolean(counts[role]) || Boolean(ROLES[role].core);
+    state.roleCounts[role] = counts[role] || 0;
+  });
 }
 
 function setTeacherRole(role) {
@@ -922,7 +1085,9 @@ function renderTeacherGuide() {
   if (els.teacherWindowStatus) {
     const step = STEPS[state.stepIndex];
     const phaseLabel = state.phase === "night" ? "밤" : state.phase === "day" ? "낮" : state.phase === "mafia" ? "마피아 승리" : state.phase === "citizen" ? "시민 승리" : "대기";
-    els.teacherWindowStatus.textContent = state.sessionActive ? `${state.round}일차 · ${phaseLabel} · ${step?.message || ""}` : "게임 준비";
+    const listed = candidatesEditable() ? [...state.selectedVoteCandidates] : [];
+    const now = listed.length ? `후보 ${listed.length}명: ${listed.join(", ")}` : step?.message || "";
+    els.teacherWindowStatus.textContent = state.sessionActive ? `${state.round}일차 · ${phaseLabel} · ${now}` : "게임 준비";
   }
   const cards = document.createDocumentFragment();
   if (!state.students.length) {
@@ -1096,17 +1261,18 @@ function renderRoleReveal(winner) {
   }
   const names = endLineup(rolesScreen ? "roles" : "team");
   const heading = rolesScreen
-    ? `<h2 class="reveal-heading">시민들의 직업</h2>`
+    ? `<h2 class="reveal-heading">${names.some((name) => ROLES[roleOfStudent(name)].team === "solo") ? "다른 친구들의 직업" : "시민들의 직업"}</h2>`
     : `<p class="reveal-caption">마피아 진영 <b>${names.length}명</b></p>`;
   const figures = names.map((name, index) => {
     const role = roleOfStudent(name);
     const info = ROLES[role];
     const dead = state.dead.has(name);
     const gender = state.genders[name] === "female" ? "female" : "male";
-    const classes = ["reveal-person", `is-${info.team}`, dead ? "is-dead" : info.team === winner ? "is-winner" : ""].filter(Boolean).join(" ");
+    const clownWon = state.clownWinners.includes(name);
+    const classes = ["reveal-person", `is-${info.team}`, clownWon ? "is-winner" : dead ? "is-dead" : info.team === winner ? "is-winner" : ""].filter(Boolean).join(" ");
     return `<figure class="${classes}" data-name="${escapeHTML(name)}" data-role="${role}" style="--i:${index}">
       <div class="reveal-art"><img src="${ROLE_ART[role][gender] || ROLE_ART[role].male}" alt=""></div>
-      <figcaption><strong>${escapeHTML(name)}</strong><span>${info.label}${dead ? " · 탈락" : ""}</span></figcaption>
+      <figcaption><strong>${escapeHTML(name)}</strong><span>${info.label}${clownWon ? " · 승리!" : dead ? " · 탈락" : ""}</span></figcaption>
     </figure>`;
   }).join("");
   const crowd = names.length > 8 ? " is-crowded" : "";
@@ -1162,7 +1328,9 @@ function renderStep() {
   renderNewspaperReveal(step.mode);
   renderNightReveal(step.mode);
   renderSceneArt(step.mode);
+  renderRevival(step.mode);
   renderPlayers(blocked ? "" : step.mode);
+  if (!blocked) renderNightKnowledge(step.mode);
   if (step.mode === "voteCandidate" && state.voteResolved) {
     renderPlayers("");
     renderVoteReveal();
@@ -1170,10 +1338,12 @@ function renderStep() {
   renderDefenseStage();
   updateNavigation();
   saveState();
-  if (step.mode === "nightResult") {
-    state.pendingVictory = getWinner();
-    return;
-  }
+  if (step.mode === "nightResult") state.pendingVictory = getWinner();
+  sayStep(step);
+  if (step.mode === "nightResult") sayScene(`dawn:${state.nightRevealStep}`);
+  if (step.mode === "revival") sayScene("revival");
+  if (step.mode === "reporterNews" && state.reporterTarget) say(`${state.round}:news`, `기자의 특종입니다. ${reporterHeadline(state.reporterTarget, roleOfStudent(state.reporterTarget))}`);
+  tickAuto();
 }
 
 function updateNavigation() {
@@ -1182,6 +1352,7 @@ function updateNavigation() {
   document.querySelector('[data-action="prev-step"]').disabled = state.stepIndex <= state.reviewFloor && !inDefense;
   document.querySelector("#nextButton").textContent = nextButtonLabel(mode);
   els.viewModeButton.classList.toggle("is-hidden", mode !== "voteCandidate" || state.voteResolved || defenseLive());
+  renderCandidateStep();
   updateNextHint();
   fitLabels();
 }
@@ -1190,11 +1361,12 @@ function updateNavigation() {
 function updateNextHint() {
   const mode = STEPS[state.stepIndex]?.mode;
   const noCandidates = mode === "voteCandidate" && !state.voteResolved && !defenseLive() && !nominationLive() && !state.selectedVoteCandidates.size;
-  const noTarget = isTargetSelectionMode(mode) && !selectedTargetForMode(mode);
+  const noTarget = isTargetSelectionMode(mode) && mode !== "priestRevive" && !selectedTargetForMode(mode);
   document.querySelector("#nextButton").classList.toggle("is-waiting", state.sessionActive && (noCandidates || noTarget));
 }
 
 function nextButtonLabel(mode) {
+  if (mode === "priestRevive" && !state.reviveTarget && !isModeBlocked(mode)) return "아껴 두기";
   if (mode !== "voteCandidate" || state.voteResolved) return "다음";
   if (defenseLive()) return state.defense.index < state.defense.order.length - 1 ? "다음 사람" : "투표 시작";
   if (state.defenseOn && state.defense.round !== state.round && !nominationLive()) return "최후 변론";
@@ -1205,8 +1377,9 @@ function aliveRoleMembers(role) {
   return state.students.filter((name) => !state.dead.has(name) && state.roles[name] === role);
 }
 
+// Those who attack at night (a spy does not).
 function aliveMafiaMembers() {
-  return state.students.filter((name) => !state.dead.has(name) && isMafiaRole(state.roles[name]));
+  return state.students.filter((name) => !state.dead.has(name) && GameRules.isAttacker(state.roles[name]));
 }
 
 function isRoleBlocked(role) {
@@ -1226,7 +1399,11 @@ function isModeBlocked(mode) {
     policeCheck: "police",
     reporterReveal: "reporter",
     doctorSave: "doctor",
-    bodyguardSave: "bodyguard"
+    bodyguardSave: "bodyguard",
+    spyCheck: "spy",
+    detectiveCheck: "detective",
+    priestRevive: "priest",
+    mediumView: "medium"
   };
   return roleByMode[mode] ? isRoleBlocked(roleByMode[mode]) : false;
 }
@@ -1243,8 +1420,35 @@ function resolveNight() {
   state.reviewFloor = state.stepIndex;
   state.nightOutcome = GameRules.resolveNight(state);
   state.nightRevealStep = 0;
+  // The priest's prayer was said before anyone was hit.
+  const picks = state.tablet.night;
+  const priests = isTabletMode() && picks.round === state.round
+    ? state.students.filter((name) => own(picks.picks, name) === state.reviveTarget) : undefined;
+  const revived = GameRules.resolveRevival(state, priests);
+  if (state.nightOutcome?.soldierSaved) state.soldierUsed.push(state.nightOutcome.attacked);
   if (state.nightOutcome?.died) state.dead.add(state.nightOutcome.died);
+  if (revived) {
+    state.dead.delete(revived.name);
+    state.priestUsed.push(revived.by);
+    state.revival = { ...revived, shown: false };
+    STEPS.splice(state.stepIndex + 1, 0, { phase: "day", mode: "revival", message: "" });
+  }
   return "";
+}
+
+// A new day brings someone back: from now on everyone sees them among the living.
+function renderRevival(mode) {
+  if (mode !== "revival" || !state.revival) return;
+  const { name } = state.revival;
+  state.revival.shown = true;
+  state.publicDead.delete(name);
+  renderDramaticMessage(["성직자의 기도로", { text: `${name} 학생이`, className: "result-correct" }, "되살아났습니다!"], "success-text");
+  playDramaticCue("success", `revival:${state.round}:${name}`);
+  els.stage.classList.add("has-scene-art");
+  els.stage.dataset.scene = "revival";
+  els.sceneArt.className = "scene-art scene-art-bodyguard-save scene-art-revival";
+  els.sceneArt.innerHTML = `<img src="${bodyFor(name)}" alt="">`;
+  renderGraveyard();
 }
 
 function renderDramaticMessage(parts, tone = "") {
@@ -1308,6 +1512,15 @@ function renderNightReveal(mode) {
     playDramaticCue("shock", `night-bodyguard-loss:${state.round}:${state.nightOutcome.bodyguardName}`);
     return;
   }
+  if (state.nightOutcome.soldierSaved) {
+    renderDramaticMessage([
+      "그러나",
+      `군인 ${name} 학생이`,
+      "습격을 버텨 냈습니다!"
+    ], "success-text");
+    playDramaticCue("success", `night-soldier:${state.round}:${name}`);
+    return;
+  }
   if (state.nightOutcome.saved) {
     renderDramaticMessage([
       "그러나",
@@ -1320,20 +1533,27 @@ function renderNightReveal(mode) {
 
 function advanceNightReveal() {
   if (STEPS[state.stepIndex]?.mode !== "nightResult") return false;
-  const maxStep = state.nightOutcome?.bodyguardSaved ? 6 : state.nightOutcome?.saved ? 5 : state.nightOutcome ? 4 : 1;
-  if (state.nightRevealStep < maxStep) {
+  if (state.nightRevealStep < nightRevealEnd()) {
     state.nightRevealStep += 1;
     renderNightReveal("nightResult");
     showNightOutcomeArt();
     publishNightDeath();
+    sayScene(`dawn:${state.nightRevealStep}`);
     saveState();
     return true;
   }
   return false;
 }
 
+function nightRevealEnd() {
+  const outcome = state.nightOutcome;
+  return outcome?.bodyguardSaved ? 6 : outcome?.saved || outcome?.soldierSaved ? 5 : outcome ? 4 : 1;
+}
+
 function publishNightDeath() {
   const outcome = state.nightOutcome;
+  // Surviving an attack shows the class who the soldier is.
+  if (outcome?.soldierSaved && state.nightRevealStep >= 5) state.revealed.add(outcome.attacked);
   if (!outcome?.died || state.nightRevealStep < (outcome.bodyguardSaved ? 6 : 4)) return;
   state.publicDead.add(outcome.died);
   if (outcome.bodyguardSaved) state.revealed.add(outcome.died);
@@ -1443,6 +1663,10 @@ function selectablePlayers(mode) {
   if (mode === "mafiaTarget") return alive.filter((name) => !isMafiaRole(state.roles[name]));
   if (mode === "roleblockTarget") return alive.filter((name) => state.roles[name] !== "roleblocker");
   if (mode === "bodyguardSave") return alive.filter((name) => state.roles[name] !== "bodyguard");
+  // A spy already knows the mafia team.
+  if (mode === "spyCheck") return alive.filter((name) => !isMafiaRole(state.roles[name]));
+  if (mode === "detectiveCheck") return alive.filter((name) => state.roles[name] !== "detective");
+  if (mode === "priestRevive") return state.students.filter((name) => state.dead.has(name));
   return alive;
 }
 
@@ -1461,13 +1685,7 @@ function focusPlayerByName(name, alive = alivePlayers()) {
 }
 
 function selectedTargetForMode(mode) {
-  if (mode === "policeCheck") return state.policeTarget;
-  if (mode === "roleblockTarget") return state.blockedName;
-  if (mode === "mafiaTarget") return state.pendingKill;
-  if (mode === "doctorSave") return state.protectedName;
-  if (mode === "bodyguardSave") return state.bodyguardTarget;
-  if (mode === "reporterReveal") return state.reporterTarget;
-  return "";
+  return TARGET_FIELDS[mode] ? state[TARGET_FIELDS[mode][0]] : "";
 }
 
 function moveFocusedPlayer(delta) {
@@ -1499,14 +1717,7 @@ function renderTargetPreview(mode, alive) {
   if (!isTargetSelectionMode(mode) || !alive.length) return;
   normalizeFocusedPlayer(alive);
   const name = alive[state.focusedPlayerIndex];
-  const roleLabel = {
-    roleblockTarget: "방해 대상",
-    mafiaTarget: "습격 대상",
-    policeCheck: "조사 대상",
-    reporterReveal: "취재 대상",
-    doctorSave: "치료 대상",
-    bodyguardSave: "경호 대상"
-  }[mode] || "대상";
+  const roleLabel = TARGET_FIELDS[mode]?.[1] || "대상";
   els.targetPreview.innerHTML = name ? `
     <div class="target-preview-card">
       <img src="${iconFor(name)}" alt="">
@@ -1572,6 +1783,7 @@ function renderPlayers(mode) {
     if (mode === "doctorSave" && name === state.protectedName) token.classList.add("protected");
     if (mode === "bodyguardSave" && name === state.bodyguardTarget) token.classList.add("guarded");
     if (mode === "roleblockTarget" && name === state.blockedName) token.classList.add("blocked");
+    if (["spyCheck", "detectiveCheck", "priestRevive"].includes(mode) && name === selectedTarget) token.classList.add("protected");
     if (mode === "voteCandidate" && state.selectedVoteCandidates.has(name)) token.classList.add("vote-selected");
     if (targetSelectionMode && name === alive[state.focusedPlayerIndex]) token.classList.add("focused");
     token.setAttribute("aria-pressed", String(targetSelectionMode ? name === alive[state.focusedPlayerIndex] : state.selectedVoteCandidates.has(name)));
@@ -1604,7 +1816,9 @@ function renderPlayers(mode) {
 
 function renderGraveyard() {
   els.graveyard.innerHTML = "";
-  [...state.dead].forEach((name) => {
+  // Until the class hears about the revival, the grave stays.
+  const waking = state.revival && !state.revival.shown ? [state.revival.name] : [];
+  [...state.dead, ...waking].forEach((name) => {
     if (!isGravePublic(name)) return;
     const grave = document.createElement("div");
     grave.className = "grave";
@@ -1629,7 +1843,7 @@ function isGravePublic(name) {
 
 function handlePlayerPick(name, mode) {
   if (state.nightResolved && mode !== "voteCandidate") return;
-  if (!state.students.includes(name) || state.dead.has(name)) return;
+  if (!state.students.includes(name) || state.dead.has(name) !== (mode === "priestRevive")) return;
   document.querySelector("#toast").classList.add("is-hidden");
   if (mode === "roleblockTarget") {
     state.blockedName = name;
@@ -1670,15 +1884,45 @@ function handlePlayerPick(name, mode) {
     renderPlayers(mode);
     setStage("night", `${name} 학생을 대신 지키기로 했습니다.`);
   }
+  if (mode === "spyCheck") {
+    state.spyTarget = name;
+    renderPlayers(mode);
+    setStage("night", `${name} 학생의 직업을 알아냈습니다.`);
+    renderNightKnowledge(mode);
+  }
+  if (mode === "detectiveCheck") {
+    state.detectiveTarget = name;
+    renderPlayers(mode);
+    setStage("night", `${name} 학생의 오늘 밤을 알아냈습니다.`);
+    renderNightKnowledge(mode);
+  }
+  if (mode === "priestRevive") {
+    // Pressing the chosen student again saves the prayer for another night.
+    state.reviveTarget = state.reviveTarget === name ? "" : name;
+    renderPlayers(mode);
+    setStage("night", state.reviveTarget ? `${name} 학생을 되살리기로 했습니다.` : "오늘은 아껴 두기로 했습니다.");
+    updateNavigation();
+  }
   if (mode === "voteCandidate") {
     if (nominationLive()) {
       notify("학생들이 태블릿으로 지목하고 있습니다. 지목이 끝나면 후보를 고칠 수 있어요.");
       return;
     }
-    if (state.selectedVoteCandidates.has(name)) state.selectedVoteCandidates.delete(name);
-    else state.selectedVoteCandidates.add(name);
+    const { out } = state.candidateToday;
+    if (state.selectedVoteCandidates.has(name)) {
+      state.selectedVoteCandidates.delete(name);
+      if (!out.includes(name)) out.push(name);
+    } else if (!candidatesRanked() && state.selectedVoteCandidates.size >= maxCandidates()) {
+      // Here the class puts the names up on the board itself: only as many as were agreed on.
+      notify(`오늘 후보는 ${maxCandidates()}명이에요. 더 넣으려면 아래 ‘후보’의 ＋를 누르세요.`);
+      return;
+    } else {
+      state.selectedVoteCandidates.add(name);
+      state.candidateToday.out = out.filter((other) => other !== name);
+    }
     renderPlayers(mode);
     setStage("day", candidatesMessage() || STEPS[state.stepIndex].message);
+    updateNavigation();
   }
   els.stage.dataset.mode = mode;
   saveState();
@@ -1693,6 +1937,7 @@ function killPlayer(name) {
 function openVote() {
   els.voteModal.classList.remove("is-hidden");
   els.voteModal.setAttribute("aria-hidden", "false");
+  renderCandidateStep();
   const { ballot } = state.tablet;
   if (isTabletMode() && (ballot.open || ballot.revealed)) {
     const chosen = state.selectedVoteCandidates;
@@ -1722,6 +1967,7 @@ function openVote() {
 function closeVote() {
   els.voteModal.classList.add("is-hidden");
   els.voteModal.setAttribute("aria-hidden", "true");
+  renderCandidateStep();
 }
 
 function renderCandidateGrid() {
@@ -1824,40 +2070,62 @@ function renderVoteTally() {
   document.querySelector("#voteStatus").textContent = cast >= voters ? `${cast}표 · 생존 ${voters}명 모두 투표했어요` : `${cast}표 / 생존 ${voters}명 · ${voters - cast}명 남음`;
 }
 
-function executeVote() {
+function executeVote(auto = false) {
   if (state.voteResolved || (isTabletMode() && state.tablet.ballot.open)) return;
   const cast = [...state.votes.values()].reduce((sum, count) => sum + count, 0);
   const voters = alivePlayers().length;
-  if (!isTabletMode() && cast > 0 && cast < voters && !window.confirm(`아직 ${voters - cast}명의 표가 입력되지 않았어요. 지금 표로 확정할까요?`)) return;
+  if (!auto && !isTabletMode() && cast > 0 && cast < voters && !window.confirm(`아직 ${voters - cast}명의 표가 입력되지 않았어요. 지금 표로 확정할까요?`)) return;
   const counts = new Map(state.votes);
   const result = GameRules.votedOut(counts, alivePlayers().length, state.voteSeats, NO_KILL);
   const out = result.out.map((name) => ({ name, count: counts.get(name) }));
+  if (auto && result.error) { finishVote([...state.voteLocked], { reason: "투표한 사람이 없어 아무도 탈락하지 않습니다." }); return; }
+  if (auto && result.tied && state.revotes > 0) {
+    finishVote([...state.voteLocked, ...out], { reason: "다시 투표해도 동점이라 아무도 탈락하지 않습니다." });
+    return;
+  }
   if (result.error || result.tied) {
     pendingRevote = result.tied ? { out, seats: result.seats, tied: result.tied } : null;
     document.querySelector("#voteStatus").textContent = result.error || revoteMessage(pendingRevote);
     document.querySelector("#revoteButton").classList.toggle("is-hidden", !pendingRevote);
     return;
   }
-  const victims = [...state.voteLocked, ...out].map((victim) => ({ ...victim, isMafia: isMafiaRole(state.roles[victim.name]) }));
-  // Nobody is unmasked when the class spares everyone, so that result is shown in one go.
-  state.voteOutcome = victims.length ? { victims } : { victims, noKill: true, count: counts.get(NO_KILL) || 0 };
+  finishVote([...state.voteLocked, ...out], { count: counts.get(NO_KILL) || 0 });
+}
+
+// Nobody is unmasked when nobody leaves, so that result is shown in one go. `reason` says why:
+// "아무도 죽이지 말자" won, or (자동 진행) nobody voted, there was no candidate, or it stayed a tie.
+function finishVote(out, { count = 0, reason = "" } = {}) {
+  const victims = out.map((victim) => ({ ...victim, isMafia: isMafiaRole(state.roles[victim.name]), isClown: state.roles[victim.name] === "clown" }));
+  state.voteOutcome = victims.length ? { victims } : { victims, noKill: true, count, reason };
   state.voteResolved = true;
   state.voteRevealStep = 0;
   state.reviewFloor = state.stepIndex;
   state.voteLocked = [];
   state.voteRevote = null;
-  victims.forEach((victim) => killPlayer(victim.name));
+  victims.forEach((victim) => {
+    killPlayer(victim.name);
+    if (victim.isClown && !state.clownWinners.includes(victim.name)) state.clownWinners.push(victim.name);
+  });
   closeVote();
   state.pendingVictory = getWinner();
   state.selectedVoteCandidates.clear();
   state.votes.clear();
   setStage("day", "");
   renderVoteReveal();
+  sayScene("verdict:0");
   els.circleBoard.classList.add("is-hidden");
   els.boardZone.classList.add("is-hidden");
   els.stage.classList.remove("is-selecting");
   saveState();
   updateNavigation();
+}
+
+function runRevote() {
+  if (!pendingRevote) return;
+  const { tied } = pendingRevote;
+  state.revotes += 1;
+  state.selectedVoteCandidates = new Set(tied.filter((key) => key !== NO_KILL));
+  startVote({ ...pendingRevote, noKill: tied.includes(NO_KILL) });
 }
 
 function revoteMessage({ out, seats, tied }) {
@@ -1884,7 +2152,7 @@ function renderVoteReveal() {
   if (outcome.noKill) {
     clearSceneArt();
     renderDramaticMessage(["오늘은", "아무도 죽지 않았습니다."], "morning");
-    captionLine(`‘${NO_KILL_LABEL}’가 ${outcome.count}표로 가장 많았습니다.`);
+    captionLine(outcome.reason || `‘${NO_KILL_LABEL}’가 ${outcome.count}표로 가장 많았습니다.`);
     return;
   }
   const { victims } = outcome;
@@ -1893,7 +2161,7 @@ function renderVoteReveal() {
   victims.forEach((victim, index) => {
     if (step < 3 * index + 3) return;
     state.publicDead.add(victim.name);
-    if (victim.isMafia) state.revealed.add(victim.name);
+    if (victim.isMafia || victim.isClown) state.revealed.add(victim.name);
   });
   if (step === 0) {
     clearSceneArt();
@@ -1905,17 +2173,18 @@ function renderVoteReveal() {
   }
   const victim = victims[Math.floor((step - 1) / 3)];
   const part = (step - 1) % 3 + 1;
-  const { name, isMafia } = victim;
+  const { name, isMafia, isClown } = victim;
   if (part < 3) clearSceneArt();
   const parts = [`${name} 학생은`];
   if (part >= 2) parts.push("마피아가");
-  if (part >= 3) parts.push({ text: isMafia ? "맞았습니다!" : "아니었습니다!", className: isMafia ? "result-correct" : "result-wrong" });
+  if (part >= 3) parts.push({ text: isMafia ? "맞았습니다!" : isClown ? "아니라 광대였습니다!" : "아니었습니다!", className: isMafia ? "result-correct" : "result-wrong" });
   renderDramaticMessage(parts, part < 3 ? "" : isMafia ? "success-text" : "danger-text");
   if (part === 3) {
     playDramaticCue(isMafia ? "success" : "shock", `vote-result:${state.round}:${name}:${isMafia}`);
     showVoteOutcomeArt(victim);
     renderGraveyard();
-    if (!isMafia) captionLine(`${name} 학생은 무고한 시민이었습니다.`);
+    if (isClown) captionLine(`투표로 탈락하는 것이 목표였던 광대 ${name} 학생의 승리! 게임은 계속됩니다.`);
+    else if (!isMafia) captionLine(`${name} 학생은 무고한 시민이었습니다.`);
   }
 }
 
@@ -1924,6 +2193,7 @@ function advanceVoteReveal() {
   if (state.voteRevealStep < voteRevealEnd()) {
     state.voteRevealStep += 1;
     renderVoteReveal();
+    sayScene(`verdict:${state.voteRevealStep}`);
     saveState();
     return true;
   }
@@ -1967,7 +2237,7 @@ function showNightOutcomeArt() {
     renderGraveyard();
     return;
   }
-  if (state.nightOutcome?.saved) {
+  if (state.nightOutcome?.saved || state.nightOutcome?.soldierSaved) {
     if (state.nightRevealStep < 5) {
       if (state.nightRevealStep === 4) {
         els.stage.classList.add("has-scene-art");
@@ -1978,6 +2248,13 @@ function showNightOutcomeArt() {
       return;
     }
     els.stage.classList.add("has-scene-art");
+    if (state.nightOutcome.soldierSaved) {
+      const gender = state.genders[state.nightOutcome.attacked] === "female" ? "female" : "male";
+      els.stage.dataset.scene = "bodyguardSave";
+      els.sceneArt.className = "scene-art scene-art-bodyguard-save";
+      els.sceneArt.innerHTML = `<img src="${ROLE_ART.soldier[gender]}" alt="">`;
+      return;
+    }
     els.stage.dataset.scene = "doctorSave";
     els.sceneArt.className = "scene-art scene-art-doctor-save";
     els.sceneArt.innerHTML = `<img src="./assets/doctor-save-scene.webp" alt="">`;
@@ -2000,6 +2277,13 @@ function showNightOutcomeArt() {
 function showVoteOutcomeArt(victim) {
   if (!victim) return;
   els.stage.classList.add("has-scene-art");
+  if (victim.isClown) {
+    const gender = state.genders[victim.name] === "female" ? "female" : "male";
+    els.stage.dataset.scene = "bodyguardSave";
+    els.sceneArt.className = "scene-art scene-art-bodyguard-save";
+    els.sceneArt.innerHTML = `<img src="${ROLE_ART.clown[gender]}" alt="">`;
+    return;
+  }
   els.stage.dataset.scene = victim.isMafia ? "mafiaCaught" : "innocentVote";
   els.sceneArt.className = victim.isMafia ? "scene-art scene-art-mafia-caught" : "scene-art scene-art-innocent-vote";
   const src = victim.isMafia ? "./assets/mafia-caught-scene.webp" : "./assets/innocent-citizen-vote-cutout.webp";
@@ -2008,6 +2292,7 @@ function showVoteOutcomeArt(victim) {
 
 function renderPoliceResult(name = "") {
   els.policeResult.classList.toggle("is-hidden", !name);
+  els.policeResult.classList.remove("is-list");
   if (!name) {
     els.policeResult.innerHTML = "";
     return;
@@ -2022,6 +2307,31 @@ function renderPoliceResult(name = "") {
       <p>${isMafia ? "마피아입니다." : "마피아가 아닙니다."}</p>
     </div>
   `;
+}
+
+// Who a student chose tonight on the board, where only those with an ability choose.
+function nightChoiceOf(name) {
+  const role = state.roles[name];
+  if (GameRules.isAttacker(role)) return state.pendingKill;
+  const mode = { roleblocker: "roleblockTarget", spy: "spyCheck", police: "policeCheck", reporter: "reporterReveal", doctor: "doctorSave", bodyguard: "bodyguardSave", priest: "priestRevive" }[role];
+  return mode ? selectedTargetForMode(mode) : "";
+}
+
+// What a spy, detective or medium learns on the board while the others have their heads down.
+function renderNightKnowledge(mode) {
+  if (!["spyCheck", "detectiveCheck", "mediumView"].includes(mode)) return;
+  const person = (name, text) => `<div class="police-card is-knowledge"><img src="${neutralIconFor(name)}" alt=""><strong>${escapeHTML(name)}</strong><p>${escapeHTML(text)}</p></div>`;
+  const label = (name) => ROLES[roleOfStudent(name)].label;
+  let html = "";
+  if (mode === "spyCheck" && state.spyTarget) html = person(state.spyTarget, label(state.spyTarget));
+  if (mode === "detectiveCheck" && state.detectiveTarget) {
+    const chosen = nightChoiceOf(state.detectiveTarget);
+    html = person(state.detectiveTarget, chosen ? `→ ${chosen}` : "아무도 고르지 않음");
+  }
+  if (mode === "mediumView") html = state.students.filter((name) => state.dead.has(name)).map((name) => person(name, label(name))).join("");
+  els.policeResult.classList.toggle("is-hidden", !html);
+  els.policeResult.classList.toggle("is-list", mode === "mediumView");
+  els.policeResult.innerHTML = html;
 }
 
 function renderNewspaperReveal(mode) {
@@ -2058,6 +2368,12 @@ function reporterHeadline(name, roleKey) {
     reporter: `${name}, 특종을 쫓는 기자로 밝혀져!`,
     bodyguard: `${name}, 시민을 지키는 경호원으로 밝혀져!`,
     roleblocker: `${name}, 밤의 방해꾼으로 밝혀져!`,
+    spy: `${name}, 마피아의 스파이로 밝혀져 충격!`,
+    soldier: `${name}, 용감한 군인으로 밝혀져!`,
+    medium: `${name}, 영혼과 대화하는 영매로 밝혀져!`,
+    priest: `${name}, 기적을 부르는 성직자로 밝혀져!`,
+    detective: `${name}, 날카로운 탐정으로 밝혀져!`,
+    clown: `${name}, 모두를 속인 광대로 밝혀져!`,
     citizen: `${name}, 무고한 시민으로 밝혀져!`
   }[roleKey] || `${name}, 무고한 시민으로 밝혀져!`;
 }
@@ -2075,6 +2391,7 @@ function finishGame(winner) {
   stopAllAudio();
   state.endScreen = "team";
   setStage(winner, "");
+  say(`${state.round}:end`, winner === "mafia" ? "마피아가 이겼습니다." : "시민이 이겼습니다.");
   updateEndNavigation();
   saveState();
 }
@@ -2090,7 +2407,7 @@ function nextStep(auto = false) {
   }
   if (!finishTabletWait(auto)) return;
   const mode = currentInteractiveMode();
-  if (isTargetSelectionMode(mode) && !selectedTargetForMode(mode)) {
+  if (isTargetSelectionMode(mode) && !selectedTargetForMode(mode) && !auto && mode !== "priestRevive") {
     notify("학생을 선택한 뒤 확인을 눌러 주세요.");
     return;
   }
@@ -2111,6 +2428,10 @@ function nextStep(auto = false) {
       closeTabletNomination();
       if (!state.selectedVoteCandidates.size) return;
     }
+    if (!state.selectedVoteCandidates.size && auto) {
+      finishVote([], { reason: "후보가 없어 오늘은 투표하지 않습니다." });
+      return;
+    }
     if (!state.selectedVoteCandidates.size) {
       setStage("day", "투표 후보자를 한 명 이상 선택해 주세요.");
       renderPlayers("voteCandidate");
@@ -2127,7 +2448,7 @@ function nextStep(auto = false) {
     openVote();
     return;
   }
-  if (state.pendingVictory && STEPS[state.stepIndex + 1]?.mode !== "reporterNews") {
+  if (state.pendingVictory && !["reporterNews", "revival"].includes(STEPS[state.stepIndex + 1]?.mode)) {
     finishGame(state.pendingVictory);
     return;
   }
@@ -2140,33 +2461,23 @@ function nextStep(auto = false) {
   renderStep();
 }
 
+function playedToday() {
+  if (!isTabletMode()) return Object.values(TARGET_FIELDS).some(([field]) => state[field]) || state.selectedVoteCandidates.size > 0;
+  const { night, nominate, ballot } = state.tablet;
+  return [night.round === state.round && night.confirmed, nominate.round === state.round && nominate.confirmed, ballot.votes]
+    .some((entries) => entries && Object.keys(entries).length > 0);
+}
+
 function startNextRound() {
-  state.stepIndex = 0;
+  // A whole day on which nobody chose anything: the class has left, so the game does not run on alone.
+  const deserted = autoOn() && !playedToday();
+  resetRound();
   state.round += 1;
-  state.pendingKill = "";
-  state.protectedName = "";
-  state.bodyguardTarget = "";
-  state.blockedName = "";
-  state.nightResolved = false;
-  state.nightOutcome = null;
-  state.nightAttackShownKey = "";
-  state.nightRevealStep = 0;
-  state.reporterTarget = "";
-  state.reporterPublished = false;
-  state.selectedVoteCandidates.clear();
-  state.votes.clear();
-  state.voteResolved = false;
-  state.voteOutcome = null;
-  state.voteRevealStep = 0;
-  state.pendingVictory = "";
-  state.policeTarget = "";
-  state.reviewFloor = 0;
-  state.defense = { round: 0, order: [], index: 0 };
-  state.voteLocked = [];
-  state.voteSeats = state.votesOut;
-  state.voteRevote = null;
-  pendingRevote = null;
   state.tablet.ballot = newTabletState().ballot;
+  if (deserted) {
+    state.autoPaused = true;
+    notify("하루 동안 아무도 고르지 않아 자동 진행을 멈췄습니다. ‘자동 진행 멈춤’을 누르면 이어집니다.");
+  }
   refreshSteps();
   renderStep();
 }
@@ -2312,12 +2623,27 @@ function newTabletState() {
     notes: Object.create(null),
     night: { round: 0, open: false, picks: Object.create(null), confirmed: Object.create(null) },
     nominate: { round: 0, open: false, picks: Object.create(null), confirmed: Object.create(null) },
-    ballot: { id: "", open: false, revealed: false, candidates: [], noKill: false, votes: Object.create(null) }
+    ballot: { id: "", open: false, revealed: false, candidates: [], noKill: false, votes: Object.create(null) },
+    // Students who are done discussing (자동 진행): over half of them ends the discussion early.
+    ready: { round: 0, names: Object.create(null) }
   };
 }
 
+const TABLET_GAME_FIELDS = ["acked", "notes", "night", "nominate", "ballot", "ready"];
+
+// Every student has a tablet or phone: with a board in front of the class, or without one.
 function isTabletMode() {
-  return state.playMode === "tablet";
+  return state.playMode === "tablet" || isGroupMode();
+}
+
+// 학생끼리: no board and no teacher. The game runs unseen on the host's device (play.html opens
+// this page in a hidden frame), moves on by itself, and shows its scenes on everyone's screen.
+function isGroupMode() {
+  return state.playMode === "group";
+}
+
+function autoOn() {
+  return state.autoPlay || isGroupMode();
 }
 
 function relayOrigin() {
@@ -2328,7 +2654,7 @@ function relayOrigin() {
 
 function setPlayMode(mode) {
   if (!canEditSetup()) return;
-  state.playMode = mode === "tablet" ? "tablet" : "board";
+  state.playMode = isEngine ? "group" : mode === "tablet" ? "tablet" : "board";
   if (isTabletMode()) startTabletRoom();
   else stopTabletRoom();
   syncActiveStudents();
@@ -2493,6 +2819,7 @@ function handleTabletMessage(peer, message) {
   if (message.t === "vote" && name) tabletVote(name, message.target);
   if (message.t === "declare" && name) declareRole(name, message.role);
   if (message.t === "defenseDone" && name) advanceDefense(name);
+  if (message.t === "ready" && name) tabletReady(name);
   updateTabletOnline();
   saveState();
 }
@@ -2537,7 +2864,9 @@ function joinTyped(peer, typed, gender) {
   if (!name) { fail("이름을 입력해 주세요."); return; }
   const owner = own(state.tablet.claims, name);
   const current = tabletNameOf(peer);
-  if (owner && owner !== peer && state.sessionActive) { fail(`‘${name}’ 자리에 다른 태블릿이 연결되어 있어요. 선생님께 교사용 창의 태블릿 탭에서 ‘연결 끊기’를 눌러 달라고 말해 주세요.`); return; }
+  if (owner && owner !== peer && state.sessionActive) { fail(isGroupMode()
+    ? `‘${name}’ 자리에 다른 기기가 연결되어 있어요. 방장에게 방장 메뉴에서 ‘연결 끊기’를 눌러 달라고 말해 주세요.`
+    : `‘${name}’ 자리에 다른 태블릿이 연결되어 있어요. 선생님께 교사용 창의 태블릿 탭에서 ‘연결 끊기’를 눌러 달라고 말해 주세요.`); return; }
   if (owner && owner !== peer) { fail(`‘${name}’ 이름으로 이미 들어온 친구가 있어요. 번호를 붙여 주세요. (예: ${name}2)`); return; }
   const pickedGender = ["male", "female"].includes(gender) ? gender : "";
   if (state.sessionActive) {
@@ -2589,7 +2918,9 @@ function releaseTablet(name) {
 
 function tabletActionKey(name) {
   const role = state.roles[name];
-  if (isMafiaRole(role)) return "mafiaTeam";
+  if (GameRules.isAttacker(role)) return "mafiaTeam";
+  // A priest without a revival left spends the night like a citizen.
+  if (role === "priest" && state.priestUsed.includes(name)) return "citizen";
   return role !== "citizen" && hasOwn(TABLET_ACTIONS, role) ? role : "citizen";
 }
 
@@ -2599,7 +2930,16 @@ function tabletTeam(key) {
 
 function tabletNightOptions(name) {
   const action = TABLET_ACTIONS[tabletActionKey(name)];
-  return action.mode ? selectablePlayers(action.mode) : alivePlayers().filter((other) => other !== name);
+  const others = alivePlayers().filter((other) => other !== name);
+  if (action.mode === "priestRevive") return [...others, ...selectablePlayers("priestRevive")];
+  return action.mode ? selectablePlayers(action.mode) : others;
+}
+
+// With a priest in the game who may still revive someone, everyone's night list ends with the
+// eliminated students, so the list does not give the priest away.
+function gravesInNightList() {
+  const priests = state.students.filter((name) => state.roles[name] === "priest").length;
+  return priests > state.priestUsed.length ? selectablePlayers("priestRevive") : [];
 }
 
 function openTabletNight() {
@@ -2624,6 +2964,8 @@ function closeTabletNight() {
     // The roleblocker's entry comes first, so a blocked student's pick counts for nothing below.
     const members = tabletTeam(key).filter((name) => name !== state.blockedName);
     if (action.field) state[action.field] = GameRules.pluralityPick(members, night.picks);
+    // Only a grave is a prayer; picking someone alive saves it for another night.
+    if (key === "priest") state.reviveTarget = GameRules.pluralityPick(members.filter((name) => state.dead.has(own(night.picks, name))), night.picks);
   });
   state.reporterPublished = false;
   state.nightResolved = false;
@@ -2634,9 +2976,28 @@ function closeTabletNight() {
     const note = name === state.blockedName ? { round: state.round, result: "blocked" }
       : !target ? { round: state.round, result: "none" }
         : { round: state.round, target, result: isMafiaRole(state.roles[target]) && state.roles[target] !== "godfather" ? "O" : "X" };
-    state.tablet.notes[name] = [...(own(state.tablet.notes, name) || []), note];
+    addNote(name, note);
+  });
+  ["spy", "detective"].forEach((key) => tabletTeam(key).forEach((name) => {
+    const picked = own(night.picks, name);
+    const base = { round: state.round, kind: key };
+    if (name === state.blockedName) addNote(name, { ...base, result: "blocked" });
+    else if (!picked) addNote(name, { ...base, result: "none" });
+    else if (key === "spy") addNote(name, { ...base, target: picked, text: ROLES[roleOfStudent(picked)].label });
+    else addNote(name, { ...base, target: picked, text: own(night.picks, picked) || "" });
+  }));
+  state.students.filter((name) => state.roles[name] === "medium" && !state.dead.has(name)).forEach((name) => {
+    const base = { round: state.round, kind: "medium" };
+    const known = new Set((own(state.tablet.notes, name) || []).flatMap((entry) => (entry.people || []).map((person) => person.name)));
+    const people = state.students.filter((other) => state.dead.has(other) && !known.has(other))
+      .map((other) => ({ name: other, text: ROLES[roleOfStudent(other)].label }));
+    addNote(name, name === state.blockedName ? { ...base, result: "blocked" } : people.length ? { ...base, people } : { ...base, result: "none" });
   });
   state.reviewFloor = state.stepIndex + 1;
+}
+
+function addNote(name, note) {
+  state.tablet.notes[name] = [...(own(state.tablet.notes, name) || []), note];
 }
 
 // What last night told this student. Everyone alive gets the same button for it, so holding it
@@ -2783,6 +3144,7 @@ function renderDefenseStage() {
   }
   const { order, index } = state.defense;
   renderPlainMessage(`최후 변론 · ${order[index]} 학생 차례 (${index + 1} / ${order.length})`);
+  say(`${state.round}:defense:${index}`, `최후 변론. ${order[index]} 학생 차례입니다.`);
   els.defenseStage.style.setProperty("--count", order.length);
   els.defenseStage.innerHTML = order.map((name, i) => {
     const status = i === index ? "is-speaking" : i < index ? "is-done" : "is-waiting";
@@ -2805,12 +3167,85 @@ function tabletNominate(name, target, confirm) {
   saveState();
 }
 
+function isCandidateCount(count) {
+  return Number.isInteger(count) && count >= CANDIDATES_MIN && count <= CANDIDATES_MAX;
+}
+
+// The number that was set; speed mode needs at least one more than it eliminates.
+function plannedCandidates() {
+  return Math.max(state.candidateCount, state.votesOut + 1);
+}
+
+function maxCandidates() {
+  return state.candidateToday.count || plannedCandidates();
+}
+
+// The students' own nominations are in: the list is ranked, and ＋ knows who comes next.
+function candidatesRanked() {
+  return usesStudentNomination() && state.tablet.nominate.round === state.round && !state.tablet.nominate.open;
+}
+
+function candidatesEditable() {
+  if (isTeacherWindow) return Boolean(state.candidatesEditable);
+  return state.sessionActive && !isGroupMode() && STEPS[state.stepIndex]?.mode === "voteCandidate" && !state.voteResolved
+    && !defenseLive() && els.voteModal.classList.contains("is-hidden");
+}
+
+function candidateNumber() {
+  return candidatesRanked() ? state.selectedVoteCandidates.size : maxCandidates();
+}
+
+// ＋ / − on the day: more or fewer candidates than were set. With tablets ＋ puts up whoever was
+// named most among the rest, and − takes off whoever was named least.
+function changeCandidates(delta) {
+  if (!candidatesEditable()) return;
+  const chosen = state.selectedVoteCandidates;
+  const today = state.candidateToday;
+  const now = candidateNumber();
+  const next = Math.max(1, Math.min(alivePlayers().length, now + (Number(delta) > 0 ? 1 : -1)));
+  if (next === now) return;
+  if (candidatesRanked()) {
+    const counts = nominationCounts();
+    const named = (name) => counts.get(name) || 0;
+    if (next > now) {
+      const [name] = GameRules.shuffle(alivePlayers().filter((other) => named(other) && !chosen.has(other) && !today.out.includes(other))).sort((a, b) => named(b) - named(a));
+      if (!name) { notify("지목받은 학생이 더 없어요. 넣고 싶은 학생의 얼굴을 눌러 주세요."); return; }
+      chosen.add(name);
+      notify(`${name} 학생을 후보에 넣었어요. (${named(name)}명이 지목)`);
+    } else {
+      const name = [...chosen].reverse().sort((a, b) => named(a) - named(b))[0];
+      chosen.delete(name);
+      notify(`${name} 학생을 후보에서 뺐어요.`);
+    }
+  } else {
+    while (chosen.size > next) chosen.delete([...chosen].pop());
+  }
+  today.count = next;
+  renderPlayers("voteCandidate");
+  setStage("day", nominationMessage() || candidatesMessage() || STEPS[state.stepIndex].message);
+  updateNavigation();
+  saveState();
+}
+
+function candidateStepHtml() {
+  const count = candidateNumber();
+  return stepperHtml("rule-seg", "오늘 투표 후보", "후보", "change-candidates", count, { down: [-1, count > 1], up: [1, count < alivePlayers().length] });
+}
+
+function renderCandidateStep() {
+  if (isTeacherWindow || !els.candidateStep) return;
+  const show = candidatesEditable();
+  els.candidateStep.classList.toggle("is-hidden", !show);
+  const html = show ? candidateStepHtml() : "";
+  if (els.candidateStep.innerHTML !== html) els.candidateStep.innerHTML = html;
+}
+
 function closeTabletNomination() {
   const nominate = state.tablet.nominate;
   if (!nominate.open) return;
   nominate.open = false;
   state.selectedVoteCandidates.clear();
-  GameRules.nominees(confirmedNominations(), 2 + state.votesOut, 4 + state.votesOut).forEach((name) => state.selectedVoteCandidates.add(name));
+  GameRules.nominees(confirmedNominations(), maxCandidates(), maxCandidates() + 1, Math.random).forEach((name) => state.selectedVoteCandidates.add(name));
   renderNominationStage();
   saveState();
 }
@@ -2839,10 +3274,33 @@ function defenseSwitchHtml(className = "rule-switch") {
 
 // Speed mode: how many students one vote eliminates.
 function votesOutHtml(className = "rule-seg") {
-  return `<div class="${className}" role="radiogroup" aria-label="한 번 투표로 탈락하는 인원">
-      <span>투표 탈락</span>
-      ${[1, 2, 3].map((count) => `<button role="radio" aria-checked="${state.votesOut === count}" data-action="set-votes-out" data-count="${count}">${count}명${count > 1 ? "" : ""}</button>`).join("")}
+  return segmentHtml(className, "한 번 투표로 탈락하는 인원", "투표 탈락", "set-votes-out", [1, 2, 3], state.votesOut);
+}
+
+function candidateCountHtml(className = "rule-seg") {
+  const count = plannedCandidates();
+  return stepperHtml(className, "투표 후보 수", "투표 후보", "set-candidate-count", count, { down: [count - 1, count > Math.max(CANDIDATES_MIN, state.votesOut + 1)], up: [count + 1, count < CANDIDATES_MAX] });
+}
+
+// − 2명 ＋. Each side is [the value its button sends, whether it can be pressed].
+function stepperHtml(className, name, label, action, count, { down, up }) {
+  return `<div class="${className} is-stepper" role="group" aria-label="${name}"${action === "set-candidate-count" ? ' title="3~4명을 권장합니다"' : ""}>
+      <span>${label}</span>
+      <button data-action="${action}" data-count="${down[0]}" aria-label="${name} 줄이기" ${down[1] ? "" : "disabled"}>−</button>
+      <b aria-live="polite">${count}명</b>
+      <button data-action="${action}" data-count="${up[0]}" aria-label="${name} 늘리기" ${up[1] ? "" : "disabled"}>＋</button>
     </div>`;
+}
+
+function segmentHtml(className, name, label, action, counts, current) {
+  return `<div class="${className}" role="radiogroup" aria-label="${name}">
+      <span>${label}</span>
+      ${counts.map((count) => `<button role="radio" aria-checked="${current === count}" data-action="${action}" data-count="${count}">${count}명</button>`).join("")}
+    </div>`;
+}
+
+function autoSwitchHtml(className = "rule-switch") {
+  return switchHtml("set-auto-play", state.autoPlay, "자동 진행", className);
 }
 
 function timerLabel(seconds) {
@@ -2851,14 +3309,46 @@ function timerLabel(seconds) {
   return seconds % 60 ? `${Math.floor(seconds / 60)}분 ${seconds % 60}초` : `${seconds / 60}분`;
 }
 
+function timersOn() {
+  return TIMER_KINDS.filter(([key, , tabletOnly]) => state.timers[key] && (!tabletOnly || isTabletMode()));
+}
+
 function timerSummary() {
-  const on = TIMER_KINDS.filter(([key, , tabletOnly]) => state.timers[key] && (!tabletOnly || isTabletMode()));
+  const on = timersOn();
   return on.length ? `타이머 ${on.map(([key, label]) => `${label.replace(/ \(.*\)/, "")} ${timerLabel(state.timers[key])}`).join(" · ")}` : "타이머 설정";
 }
 
 function rulesPanelHtml() {
   const tablet = isTabletMode();
   return `
+    <section class="rule-config" aria-label="자동 진행">
+      <div>
+        <strong>자동 진행</strong>
+        <small>선생님이 ‘다음’을 누르지 않아도 게임이 저절로 넘어갑니다. ${tablet ? "모두 고르면 바로, 아니면 시간이 다 됐을 때 넘어가고, 투표와 개표도 저절로 됩니다." : "밤에 고개를 든 학생이 칠판에서 고르고, 후보와 표 수는 학생이 칠판에 입력하면 됩니다."} 칠판 위 ‘자동 진행 중’을 누르면 멈춥니다.</small>
+      </div>
+      ${autoSwitchHtml("rule-switch is-light")}
+    </section>
+    <section class="rule-config" aria-label="음성 안내">
+      <div>
+        <strong>음성 안내</strong>
+        <small>자동 진행 중에 칠판이 진행 멘트를 소리 내어 읽습니다. 고개를 숙인 학생도 차례를 알 수 있습니다. 누가 누구를 골랐는지는 읽지 않습니다.${koreanVoice() ? "" : " 이 기기에서 한국어 음성을 찾지 못하면 소리 없이 진행합니다."}</small>
+      </div>
+      ${switchHtml("set-voice", state.voiceOn, "음성 안내", "rule-switch is-light")}
+    </section>
+    <section class="rule-config" aria-label="자막 배경">
+      <div>
+        <strong>자막 배경</strong>
+        <small>칠판에 나오는 자막과 학생 이름 뒤에 어두운 배경을 깝니다. 교실이 밝거나 자리가 멀어 글자가 잘 안 보일 때 켜세요. 게임 중에 바꿔도 바로 적용됩니다.</small>
+      </div>
+      ${switchHtml("set-caption-plate", state.captionPlate, "자막 배경", "rule-switch is-light")}
+    </section>
+    <section class="rule-config" aria-label="투표 후보 수">
+      <div>
+        <strong>투표 후보 수</strong>
+        <small><b>3~4명을 권장합니다.</b> 후보가 적을수록 시민의 표가 흩어지지 않아, 마피아끼리 표를 모아 시민을 탈락시키기 어려워집니다. 동점이면 한 명 더 올라오고, 스피드 모드에서는 탈락 인원보다 한 명 이상 많아야 합니다. 그날그날 후보 화면의 ‘후보 − ＋’로 늘리거나 줄일 수 있습니다.</small>
+      </div>
+      ${candidateCountHtml("rule-seg is-light")}
+    </section>
     <section class="rule-config" aria-label="스피드 모드">
       <div>
         <strong>스피드 모드</strong>
@@ -2966,7 +3456,7 @@ function revealTabletBallot() {
 // or choice, except to teammates who would see it in the head-up version of the game.
 function tabletViewFor(name) {
   const mode = STEPS[state.stepIndex]?.mode || "";
-  const view = { t: "view", name, icon: iconFor(name), round: state.round, phase: state.phase === "day" ? "day" : "night", session: state.sessionActive, screen: "wait" };
+  const view = { t: "view", name, icon: iconFor(name), round: state.round, phase: state.phase === "day" ? "day" : "night", session: state.sessionActive, screen: "wait", group: isGroupMode() };
   if (!state.sessionActive) return view;
   const roleKey = hasOwn(ROLES, state.roles[name]) ? state.roles[name] : "citizen";
   const roleInfo = ROLES[roleKey];
@@ -2977,10 +3467,12 @@ function tabletViewFor(name) {
     team: roleInfo.team,
     description: roleInfo.description,
     art: ROLE_ART[roleKey][state.genders[name] || "male"],
-    hint: TABLET_ACTIONS[actionKey].hint || ""
+    teamLabel: TEAM_LABELS[roleInfo.team],
+    hint: roleKey === "priest" && actionKey === "citizen" ? "이미 한 번 되살렸어요. 이제 밤에는 의심되는 사람을 골라요." : ROLE_HINTS[roleKey] || TABLET_ACTIONS[actionKey].hint || ""
   };
-  view.mates = actionKey === "citizen" ? [] : state.students
-    .filter((other) => other !== name && tabletActionKey(other) === actionKey)
+  // The whole mafia team knows each other, spies included; others know those who share their job.
+  view.mates = state.students
+    .filter((other) => other !== name && (isMafiaRole(roleKey) ? isMafiaRole(state.roles[other]) : roleKey !== "citizen" && state.roles[other] === roleKey))
     .map((other) => ({ name: other, label: (ROLES[state.roles[other]] || ROLES.citizen).label }));
   view.notes = own(state.tablet.notes, name) || [];
   view.acked = Boolean(own(state.tablet.acked, name));
@@ -2988,10 +3480,11 @@ function tabletViewFor(name) {
     view.screen = "end";
     view.end = {
       winner: state.phase,
-      won: roleInfo.team === state.phase,
+      won: roleInfo.team === "solo" ? state.clownWinners.includes(name) : roleInfo.team === state.phase,
+      solo: roleInfo.team === "solo",
       roster: state.students.map((other) => {
         const info = ROLES[state.roles[other]] || ROLES.citizen;
-        return { name: other, icon: actualIconFor(other), label: info.label, team: info.team, dead: state.dead.has(other) };
+        return { name: other, icon: actualIconFor(other), label: info.label, team: info.team, dead: state.dead.has(other), crown: state.clownWinners.includes(other) };
       })
     };
     return view;
@@ -3002,8 +3495,14 @@ function tabletViewFor(name) {
   }
   const alive = !state.dead.has(name);
   const night = state.tablet.night;
+  if (isGroupMode()) {
+    view.group = true;
+    view.progress = groupProgress(mode);
+  }
+  view.paused = autoOn() && state.autoPaused;
   if (alive && mode === "tabletNight" && night.open) {
-    const mates = actionKey === "citizen" ? [] : tabletTeam(actionKey).filter((other) => other !== name);
+    // Teammates who agree on one target see each other's picks.
+    const mates = actionKey === "citizen" || TABLET_ACTIONS[actionKey].alone ? [] : tabletTeam(actionKey).filter((other) => other !== name);
     const valid = new Set(tabletNightOptions(name));
     view.screen = "night";
     view.night = {
@@ -3011,7 +3510,8 @@ function tabletViewFor(name) {
       // Every role is shown the same list (everyone still in the game, in roster order), so the
       // length of a neighbour's list or their own name in it gives nothing away. Choices this
       // role cannot make are marked for the tablet only, and look the same on screen.
-      options: alivePlayers().map((other) => (valid.has(other) ? optionCard(other) : { ...optionCard(other), off: true })),
+      options: [...alivePlayers().map((other) => optionCard(other)), ...gravesInNightList().map((other) => ({ name: other, icon: iconFor(other, false), grave: true }))]
+        .map((card) => (valid.has(card.name) ? card : { ...card, off: true })),
       pick: own(night.picks, name) || "",
       confirmed: Boolean(own(night.confirmed, name)),
       matePicks: mates.length ? mates.map((other) => ({ name: other, target: own(night.picks, other) || "" })).filter((entry) => entry.target) : null
@@ -3050,17 +3550,26 @@ function tabletViewFor(name) {
       mine: order[index] === name,
       step: index + 1,
       total: order.length,
+      body: isGroupMode() ? bodyFor(order[index]) : "",
       order: order.map((other, i) => ({ ...optionCard(other), status: i === index ? "speaking" : i < index ? "done" : "waiting" }))
     };
     return view;
   }
   view.screen = state.publicDead.has(name) ? "dead" : "board";
+  if (isGroupMode()) {
+    view.scene = boardScene();
+    view.out = state.publicDead.has(name);
+  }
+  if (autoOn() && view.screen === "board" && timerSegment()?.kind === "discuss") {
+    const { done, need } = readyCount();
+    view.ready = { mine: state.tablet.ready.round === state.round && Boolean(own(state.tablet.ready.names, name)), done, need };
+  }
   const candidatesReady = mode === "voteCandidate" && !state.voteResolved && usesStudentNomination() && nominate.round === state.round && state.selectedVoteCandidates.size;
   const spared = mode === "voteCandidate" && state.voteResolved && state.voteOutcome?.noKill;
   view.message = candidatesReady
     ? `투표 후보: ${[...state.selectedVoteCandidates].join(", ")}. 최후 변론을 들어 보세요.`
     : spared ? "투표 결과, 오늘은 아무도 죽지 않았어요."
-      : state.phase === "day" ? "함께 토론하며 마피아를 찾아보세요." : "밤이 깊었어요. 선생님의 진행을 기다려요.";
+      : state.phase === "day" ? "함께 토론하며 마피아를 찾아보세요." : isGroupMode() ? "밤이 깊었어요." : "밤이 깊었어요. 선생님의 진행을 기다려요.";
   // "나는 경찰이다": alive students may tell the class a role during the day. It can be a lie.
   if (view.screen === "board" && state.phase === "day") {
     const gender = state.genders[name] === "female" ? "female" : "male";
@@ -3074,6 +3583,42 @@ function tabletViewFor(name) {
   return view;
 }
 
+// How many are done with what everyone is doing now, shown to those who are waiting.
+function groupProgress(mode) {
+  if (mode === "roleCheck") return tabletAckCount();
+  if (mode === "tabletNight" && state.tablet.night.open) return tabletNightCount();
+  if (nominationLive()) return tabletNominationCount();
+  return state.tablet.ballot.open ? tabletBallotCount() : null;
+}
+
+// Without a board, everyone's screen shows what the board would. It is read off the hidden board
+// itself, which never shows secrets in tablet mode, so every scene looks the same in both ways of playing.
+function boardScene() {
+  const text = (node) => node.textContent.trim();
+  const scene = { round: state.round, phase: state.phase === "day" ? "day" : "night", lines: [], caption: "", tone: "", art: "", news: null, tally: null };
+  scene.graves = state.students.filter((name) => state.publicDead.has(name));
+  if (!els.voteModal.classList.contains("is-hidden")) {
+    const open = state.tablet.ballot.open;
+    scene.lines = [{ text: open ? "투표하고 있어요" : pendingRevote ? "동점이에요" : "개표 결과" }];
+    scene.caption = pendingRevote ? revoteMessage(pendingRevote) : "";
+    scene.tally = open ? null : [...state.votes].map(([key, count]) => ({ name: voteLabel(key), icon: key === NO_KILL ? "" : iconFor(key), count })).sort((a, b) => b.count - a.count);
+    return scene;
+  }
+  const card = els.newspaperReveal.classList.contains("is-hidden") ? null : els.newspaperReveal.querySelector(".newspaper-card");
+  if (card) {
+    scene.news = { headline: text(card.querySelector("strong")), portrait: card.querySelector(".newspaper-portrait").getAttribute("src") };
+    return scene;
+  }
+  const parts = [...els.sceneMessage.querySelectorAll(".dramatic-part")];
+  scene.lines = parts.length
+    ? parts.map((part) => ({ text: text(part), tone: part.classList.contains("result-correct") ? "good" : part.classList.contains("result-wrong") ? "bad" : "" }))
+    : text(els.sceneMessage).split("\n").filter(Boolean).map((line) => ({ text: line }));
+  scene.caption = [...els.sceneMessage.querySelectorAll(".outcome-caption")].map(text).join(" ");
+  scene.tone = els.sceneMessage.classList.contains("danger-text") ? "bad" : els.sceneMessage.classList.contains("success-text") ? "good" : "";
+  scene.art = els.sceneArt.classList.contains("is-hidden") ? "" : els.sceneArt.querySelector("img")?.getAttribute("src") || "";
+  return scene;
+}
+
 // A student as other students see them: icon, and the role they are known or claim to have.
 function optionCard(name) {
   const tag = publicRole(name);
@@ -3081,7 +3626,7 @@ function optionCard(name) {
 }
 
 function tabletLobbyMessage(peer) {
-  if (usesTypedNames()) return { t: "lobby", mode: "type", limit: TYPED_NAME_LIMIT, session: state.sessionActive, error: tabletLobbyErrors.get(peer) || "" };
+  if (usesTypedNames()) return { t: "lobby", mode: "type", group: isGroupMode(), limit: TYPED_NAME_LIMIT, session: state.sessionActive, error: tabletLobbyErrors.get(peer) || "" };
   return {
     t: "lobby",
     mode: "pick",
@@ -3101,11 +3646,15 @@ function timerSegment() {
   if (!state.sessionActive || ["mafia", "citizen"].includes(state.phase)) return null;
   const step = STEPS[state.stepIndex];
   const mode = step?.mode || "";
+  if (mode === "roleCheck") return { kind: "role", key: `role:${state.round}` };
+  // Without tablets: the student who looked up, or the class naming suspects, gets this long.
+  if (!isTabletMode() && isTargetSelectionMode() && !selectedTargetForMode(mode)) return { kind: "night", key: `pick:${state.round}:${state.stepIndex}` };
   if (mode === "tabletNight" && state.tablet.night.open) return { kind: "night", key: `night:${state.round}` };
   if (mode === "voteCandidate" && !state.voteResolved) {
     if (state.tablet.ballot.open) return { kind: "vote", key: `vote:${state.tablet.ballot.id}` };
     if (defenseLive()) return { kind: "defense", key: `defense:${state.round}:${state.defense.index}` };
     if (nominationLive()) return { kind: "nominate", key: `nominate:${state.round}` };
+    if (!usesStudentNomination() && els.voteModal.classList.contains("is-hidden") && state.defense.round !== state.round) return { kind: "nominate", key: `name:${state.round}` };
     return null;
   }
   if (step?.phase === "day" && !mode) return { kind: "discuss", key: `discuss:${state.round}` };
@@ -3117,19 +3666,30 @@ function timerLeft() {
   return Math.max(0, timerRun.paused ? timerRun.left : timerRun.endsAt - Date.now());
 }
 
+// Seconds this part may take, 0 for as long as it needs. 자동 진행 always sets an end.
+function timerSeconds(segment) {
+  if (!segment) return 0;
+  const { kind } = segment;
+  const tabletOnly = TIMER_KINDS.find(([key]) => key === kind)?.[2];
+  if (autoOn()) return state.timers[kind] || AUTO_TIMERS[kind] || 0;
+  return tabletOnly && !isTabletMode() ? 0 : state.timers[kind] || 0;
+}
+
+const timerName = (kind) => kind === "role" ? "역할 확인" : TIMER_KINDS.find(([key]) => key === kind)?.[1].replace(/ \(.*\)/, "") || "";
+
 function tickTimer() {
   const segment = timerSegment();
-  const kind = TIMER_KINDS.find(([key]) => key === segment?.kind);
-  const seconds = kind && (!kind[2] || isTabletMode()) ? state.timers[kind[0]] || 0 : 0;
+  const seconds = timerSeconds(segment);
   if (!seconds) {
     if (timerRun) { timerRun = null; renderTimer(); syncTabletViews(); }
     return;
   }
   if (!timerRun || timerRun.key !== segment.key || timerRun.total !== seconds) {
-    timerRun = { key: segment.key, kind: segment.kind, total: seconds, endsAt: Date.now() + seconds * 1000, left: seconds * 1000, paused: false, fired: false, stamp: ++timerStamp };
+    timerRun = { key: segment.key, kind: segment.kind, total: seconds, endsAt: Date.now() + seconds * 1000 / autoSpeed, left: seconds * 1000 / autoSpeed, paused: autoOn() && state.autoPaused, fired: false, stamp: ++timerStamp };
     syncTabletViews();
   }
-  if (!timerRun.paused && !timerRun.fired && timerLeft() <= 0) {
+  // A dialog the teacher has open (명단, 설정) is left alone: the clock goes off once it is closed.
+  if (!timerRun.paused && !timerRun.fired && timerLeft() <= 0 && els.studentModal.classList.contains("is-hidden")) {
     timerRun.fired = true;
     renderTimer();
     timerExpired(timerRun.kind);
@@ -3139,11 +3699,192 @@ function tickTimer() {
 }
 
 function timerExpired(kind) {
-  // A dialog the teacher has open (명단, 설정) is left alone: the game waits for it.
-  if (!els.studentModal.classList.contains("is-hidden")) return;
   if (kind === "defense") { advanceDefense(); return; }
   if (kind === "vote") { revealTabletBallot(); return; }
   nextStep(true);
+}
+
+// ---- 자동 진행 ---------------------------------------------------------------
+// The board turns its own pages. Parts where people choose end when everyone is done or the timer
+// runs out; every other picture stays long enough to read (and to be read aloud), then moves on.
+let autoRun = null;
+// dev.html runs whole games in fast motion.
+let autoSpeed = 1;
+
+function nextAuto() { nextStep(true); }
+
+// The page that is up now: { key, seconds, run }, or null while people are choosing.
+function autoBeat() {
+  if (!autoOn() || state.autoPaused || !state.sessionActive || tabletQrOpen) return null;
+  if (!els.teacherModal.classList.contains("is-hidden") || !els.studentModal.classList.contains("is-hidden")) return null;
+  const mode = STEPS[state.stepIndex]?.mode || "";
+  const beat = (key, seconds, run = nextAuto) => ({ key: `${state.round}:${state.stepIndex}:${state.phase}:${key}`, seconds, run });
+  if (["mafia", "citizen"].includes(state.phase)) return state.endScreen === "team" && hasRoleScreen() ? beat("end", 10) : null;
+  if (mode === "roleCheck") { const { done, total } = tabletAckCount(); return done >= total ? beat("roles", 2) : null; }
+  if (mode === "tabletNight" && state.tablet.night.open) { const { done, total } = tabletNightCount(); return done >= total ? beat("night", 2) : null; }
+  if (isTargetSelectionMode()) {
+    const target = selectedTargetForMode(mode);
+    return target ? beat(`pick:${target}`, ["policeCheck", "spyCheck", "detectiveCheck"].includes(mode) ? 5 : 3) : null;
+  }
+  if (mode === "mediumView" && !isModeBlocked(mode)) return beat("medium", 7);
+  if (mode === "nightResult") return beat(`dawn:${state.nightRevealStep}`, state.nightRevealStep >= nightRevealEnd() ? 5 : 3);
+  if (mode === "reporterNews") return beat("news", state.reporterTarget ? 8 : 3);
+  if (mode === "revival") return beat("revival", 6);
+  if (mode === "voteCandidate") return autoVoteBeat(beat);
+  if (STEPS[state.stepIndex]?.phase === "day" && !mode) return null;
+  return beat("page", 4.5);
+}
+
+function autoVoteBeat(beat) {
+  if (state.voteResolved) return beat(`verdict:${state.voteRevealStep}`, state.voteRevealStep >= voteRevealEnd() ? 6 : 3);
+  if (nominationLive() || defenseLive() || state.tablet.ballot.open) return null;
+  if (!els.voteModal.classList.contains("is-hidden")) {
+    if (pendingRevote) return beat(`revote:${state.revotes}`, 5, runRevote);
+    const cast = [...state.votes.values()].reduce((sum, count) => sum + count, 0);
+    const counted = isTabletMode() ? state.tablet.ballot.revealed : cast >= alivePlayers().length;
+    return counted ? beat(`tally:${state.revotes}:${cast}`, 5, () => executeVote(true)) : null;
+  }
+  // Names put up by the students' tablets go on by themselves; a list tapped on the board waits for its timer.
+  if (state.defense.round === state.round) return beat("ballot", 3, openVote);
+  // Long enough to put someone else up; every change starts the wait again.
+  const listed = [...state.selectedVoteCandidates];
+  return usesStudentNomination() ? beat(`candidates:${listed.join("|")}`, !listed.length ? 3 : isGroupMode() ? 5 : 8) : null;
+}
+
+function tickAuto() {
+  const beat = autoBeat();
+  if (!beat) autoRun = null;
+  else {
+    const now = Date.now();
+    if (autoRun?.key !== beat.key) autoRun = { key: beat.key, total: beat.seconds * 1000 / autoSpeed, endsAt: now + beat.seconds * 1000 / autoSpeed };
+    // Let the voice finish its sentence.
+    if (isSpeaking()) autoRun.endsAt = Math.max(autoRun.endsAt, now + 800);
+    if (now >= autoRun.endsAt) { autoRun = null; beat.run(); }
+  }
+  renderAuto();
+}
+
+function renderAuto() {
+  if (!els.autoButton) return;
+  const show = autoOn() && state.sessionActive && !["mafia", "citizen"].includes(state.phase);
+  els.autoButton.classList.toggle("is-hidden", !show);
+  const next = document.querySelector("#nextButton");
+  next.classList.toggle("is-auto", Boolean(autoRun));
+  if (autoRun) next.style.setProperty("--auto", String(Math.max(0, Math.min(1, 1 - (autoRun.endsAt - Date.now()) / autoRun.total))));
+  const label = state.autoPaused ? "자동 진행 멈춤" : "자동 진행 중";
+  if (!show || els.autoButton.dataset.label === label) return;
+  els.autoButton.dataset.label = label;
+  els.autoButton.classList.toggle("is-off", state.autoPaused);
+  els.autoButton.innerHTML = `${state.autoPaused ? ICONS.play : ICONS.pause}<span>${label}</span>`;
+  els.autoButton.setAttribute("aria-label", state.autoPaused ? "자동 진행 멈춤. 누르면 다시 진행합니다" : "자동 진행 중. 누르면 멈춥니다");
+}
+
+// Stops everything that moves by itself, the clock included.
+function toggleAutoPause() {
+  if (!autoOn() || !state.sessionActive) return;
+  state.autoPaused = !state.autoPaused;
+  if (timerRun && !timerRun.fired && timerRun.paused !== state.autoPaused) toggleTimerPause();
+  if (state.autoPaused) stopSpeaking();
+  tickAuto();
+  saveState();
+}
+
+function setAutoPlay(enabled) {
+  const next = enabled === true || enabled === "true";
+  if (state.autoPlay === next) return;
+  state.autoPlay = next;
+  state.autoPaused = false;
+  if (!next) stopSpeaking();
+  saveState();
+}
+
+function setVoiceOn(enabled) {
+  state.voiceOn = enabled === true || enabled === "true";
+  if (!state.voiceOn) stopSpeaking();
+  saveState();
+}
+
+function setCaptionPlate(enabled) {
+  state.captionPlate = enabled === true || enabled === "true";
+  renderCaptionPlate();
+  saveState();
+}
+
+function renderCaptionPlate() {
+  els.stage.classList.toggle("has-caption-plate", state.captionPlate);
+}
+
+function setCandidateCount(count) {
+  const next = Number(count);
+  if (!isCandidateCount(next)) return;
+  state.candidateCount = next;
+  saveState();
+  updateNavigation();
+}
+
+// Over half of the living are done talking: the discussion ends early.
+function tabletReady(name) {
+  if (timerSegment()?.kind !== "discuss" || !autoOn() || state.dead.has(name)) return;
+  if (state.tablet.ready.round !== state.round) state.tablet.ready = { round: state.round, names: Object.create(null) };
+  state.tablet.ready.names[name] = true;
+  if (readyCount().done >= readyCount().need) nextStep(true);
+}
+
+function readyCount() {
+  const alive = alivePlayers();
+  const names = state.tablet.ready.round === state.round ? state.tablet.ready.names : {};
+  return { done: alive.filter((name) => own(names, name)).length, need: Math.floor(alive.length / 2) + 1 };
+}
+
+// The board reads its lines aloud in 자동 진행, since students with their heads down cannot see
+// them. Only lines meant for everyone are read, never who was picked or what someone learned.
+let speech = { key: "", until: 0 };
+
+function koreanVoice() {
+  return window.speechSynthesis?.getVoices().find((voice) => /^ko/i.test(voice.lang)) || null;
+}
+
+function say(key, text) {
+  if (isTeacherWindow || isEngine || !autoOn() || state.autoPaused || !state.voiceOn || state.muted || speech.key === key) return;
+  speech.key = key;
+  const voice = koreanVoice();
+  if (!voice || !text) return;
+  const line = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, " "));
+  line.voice = voice;
+  line.lang = voice.lang;
+  line.rate = 0.95;
+  // Some browsers never report the end: do not wait longer than the line can take.
+  speech.until = Date.now() + 2500 + line.text.length * 260;
+  const done = () => { if (speech.key === key) speech.until = 0; };
+  line.onend = done;
+  line.onerror = done;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(line);
+}
+
+function isSpeaking() {
+  return Date.now() < speech.until;
+}
+
+function stopSpeaking() {
+  speech.until = 0;
+  window.speechSynthesis?.cancel();
+}
+
+// What the voice says on this page, from the script and never from the screen.
+function sayStep(step) {
+  const lines = {
+    voteCandidate: usesStudentNomination() ? "각자 태블릿에서 마피아로 의심되는 친구를 지목하세요." : "마피아로 의심되는 학생을 후보로 골라 주세요.",
+    nightResult: "", revival: "", reporterNews: "", mediumView: "", mafiaAttack: ""
+  };
+  const line = step.mode in lines ? lines[step.mode] : step.message;
+  if (line && !state.voteResolved) say(`${state.round}:${state.stepIndex}`, line);
+}
+
+function sayScene(key) {
+  if (!autoOn()) return;
+  const parts = [...els.sceneMessage.querySelectorAll(".dramatic-part, .outcome-caption")].map((part) => part.textContent);
+  say(`${state.round}:${state.stepIndex}:${key}`, parts.join(" "));
 }
 
 function toggleTimerPause() {
@@ -3179,7 +3920,7 @@ function renderTimer() {
   els.timerExtend?.classList.toggle("is-hidden", !big || timerRun.fired);
   if (!timerRun) return;
   const left = timerLeft();
-  const label = TIMER_KINDS.find(([key]) => key === timerRun.kind)?.[1].replace(/ \(.*\)/, "") || "";
+  const label = timerName(timerRun.kind);
   els.timerPill.classList.toggle("is-paused", timerRun.paused);
   els.timerPill.classList.toggle("is-ending", !timerRun.paused && left <= 10000);
   // The icon shows what a touch does: pause while it runs, play while it is paused.
@@ -3188,8 +3929,9 @@ function renderTimer() {
 }
 
 function tabletTimer() {
-  if (!timerRun || timerRun.fired) return null;
-  return { stamp: timerRun.stamp, ms: timerLeft(), paused: timerRun.paused, kind: TIMER_KINDS.find(([key]) => key === timerRun.kind)?.[1].replace(/ \(.*\)/, "") || "" };
+  // The scene may have changed since the clock last ticked: never send the last scene's clock.
+  if (!timerRun || timerRun.fired || timerRun.key !== timerSegment()?.key) return null;
+  return { stamp: timerRun.stamp, ms: timerLeft(), paused: timerRun.paused, kind: timerName(timerRun.kind) };
 }
 
 function syncTabletViews() {
@@ -3347,11 +4089,14 @@ function joinProgressHtml() {
 function roleChipsHtml(counts) {
   return ROLE_KEYS.filter((role) => role === "citizen" || isRoleEnabled(role))
     .filter((role) => (counts[role] || 0) > 0)
-    .sort((a, b) => (ROLES[a].team === "mafia" ? 0 : 1) - (ROLES[b].team === "mafia" ? 0 : 1) || (a === "citizen") - (b === "citizen"))
+    .sort((a, b) => TEAM_ORDER.indexOf(ROLES[a].team) - TEAM_ORDER.indexOf(ROLES[b].team) || (a === "citizen") - (b === "citizen"))
     .map((role) => `<li class="team-${ROLES[role].team}">${ROLES[role].label} <b>${counts[role]}</b></li>`).join("");
 }
 
 // The board's first screen: how to play, who plays, the role mix and one start button.
+// The setup screen shows how to play without this board (학생끼리) instead of its own settings.
+let prepGroup = false;
+
 function renderPrepRoom() {
   if (isTeacherWindow || !els.prepRoom) return;
   const tablet = isTabletMode();
@@ -3360,13 +4105,31 @@ function renderPrepRoom() {
     ["board", ICONS.board, "전자칠판으로만", "칠판 하나로 진행 · 인터넷이 없어도 돼요"],
     ["tablet", ICONS.tablet, "태블릿으로 함께", "역할·밤 선택·투표를 각자 태블릿에서"]
   ].map(([mode, icon, label, help]) => `
-    <button class="prep-mode" data-action="set-play-mode" data-mode="${mode}" aria-pressed="${state.playMode === mode}">
+    <button class="prep-mode" data-action="set-play-mode" data-mode="${mode}" aria-pressed="${!prepGroup && state.playMode === mode}">
       ${icon}<span><strong>${label}</strong><small>${help}</small></span>
-    </button>`).join("");
+    </button>`).join("") + (relayOrigin() ? `
+    <button class="prep-mode" data-action="show-group-help" aria-pressed="${prepGroup}">
+      ${ICONS.users}<span><strong>학생끼리</strong><small>칠판 없이 각자 기기로 · 저절로 진행</small></span>
+    </button>` : "");
   let body;
   let foot = "";
   const typed = usesTypedNames();
-  if (!state.students.length && !typed) {
+  if (prepGroup) {
+    const url = `${relayOrigin()}/play.html?make=1`;
+    body = `<div class="prep-group">
+      <div class="join-qr">${tabletQrSvg(url)}</div>
+      <div>
+        <h2>방장이 될 학생이 QR을 찍으세요</h2>
+        <ol>
+          <li>방장 기기에 <b>방 번호</b>가 나와요. 모둠이 여럿이면 모둠마다 한 명씩 찍으세요.</li>
+          <li>친구들은 방장 화면의 QR을 찍거나 <b>${escapeHTML(shortJoinAddress())}</b>에서 방 번호를 넣어요.</li>
+          <li>4명 이상 모이면 방장이 시작해요. 방장도 함께 놀고, 밤과 낮은 저절로 넘어가요.</li>
+        </ol>
+        <p>QR을 못 찍으면 <b>${escapeHTML(shortJoinAddress())}</b>에서 ‘우리끼리 방 만들기’를 누르세요.</p>
+        <a class="button" href="${escapeHTML(url)}" target="_blank" rel="noopener">이 기기를 방장으로 하기</a>
+      </div>
+    </div>`;
+  } else if (!state.students.length && !typed) {
     body = `<div class="prep-empty">
       <img src="./assets/chibi/citizen-female-01.webp" alt="">
       <h2>학생 명단을 먼저 등록하세요</h2>
@@ -3409,22 +4172,28 @@ function renderPrepRoom() {
         </p>
         <p class="prep-label">규칙</p>
         <div class="prep-rule">
+          ${candidateCountHtml()}
           ${votesOutHtml()}
           ${defenseSwitchHtml()}
-          ${noKillSwitchHtml()}
-          <button class="link-button" data-action="open-rule-settings">${escapeHTML(timerSummary())}</button>
+          ${switchHtml("set-no-kill-vote", state.noKillVote, `‘${NO_KILL_LABEL}’`, "rule-switch")}
         </div>
         ${problem ? `<p class="prep-problem" role="alert">${escapeHTML(problem)}</p>` : ""}
+      </div>
+      <div class="prep-go">
+      <div class="prep-pace">
+        <button class="link-button" data-action="open-rule-settings" title="${escapeHTML(timerSummary())}">${escapeHTML(timersOn().length ? `타이머 ${timersOn().length}개 켬` : "타이머 설정")}</button>
+        ${autoSwitchHtml()}
       </div>
       <button class="primary prep-start${tablet && stats.total && stats.on >= stats.total && !problem ? " is-ready" : ""}${tablet && !stats.on ? " is-idle" : ""}" data-action="start-game" ${problem || waiting || !state.students.length ? "disabled" : ""}>
         ${ICONS.play}<span><strong>게임 시작</strong><small>${escapeHTML(sub)}</small></span>
       </button>
+      </div>
     </footer>`;
   }
   const html = `<div class="prep-card">
     <header class="prep-head">
       <div class="prep-modes" role="group" aria-label="진행 방식">${modes}</div>
-      ${state.students.length || typed ? `<button class="ghost prep-roster-edit" data-action="open-student-modal">${ICONS.users}명단 편집</button>` : ""}
+      ${!prepGroup && (state.students.length || typed) ? `<button class="ghost prep-roster-edit" data-action="open-student-modal">${ICONS.users}명단 편집</button>` : ""}
     </header>
     ${body}
     ${foot}
@@ -3507,7 +4276,7 @@ function renderTabletPanel() {
       <strong>${label}</strong><small>${help}</small>
     </button>`).join("");
   const candidateButtons = [
-    ["students", "학생이 지목", "토론 뒤 각자 태블릿에서 한 명씩 지목합니다. 많이 지목된 학생이 후보가 됩니다 (보통 3명, 스피드 모드는 더 많이, 동점 포함)."],
+    ["students", "학생이 지목", "토론 뒤 각자 태블릿에서 한 명씩 지목합니다. 많이 지목된 학생이 후보가 됩니다 (후보 수는 게임 규칙에서 정해요)."],
     ["teacher", "선생님이 고르기", "토론을 들은 뒤 칠판에서 후보를 직접 누릅니다."]
   ].map(([mode, label, help]) => `
     <button class="play-mode${state.candidateMode === mode ? " active" : ""}" data-action="set-candidate-mode" data-mode="${mode}" aria-pressed="${state.candidateMode === mode}" ${nominationLive() ? "disabled" : ""}>
@@ -3595,6 +4364,240 @@ function copyJoinLink() {
   navigator.clipboard.writeText(url).then(() => notify("참여 링크를 복사했습니다. 학급 게시판 등에 붙여넣을 수 있습니다."), fallback);
 }
 
+// ---- 학생끼리 (칠판 없이) -----------------------------------------------------
+// The host's play.html opens this page in a hidden frame and shows its own controls. The host
+// joins the room like everyone else, so nothing sent to the host's page may give a role away.
+let engineReady = false;
+let lastReport = "";
+
+function startEngine() {
+  state.muted = true;
+  resumeGame();
+  engineReady = true;
+  window.addEventListener("message", (event) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (event.data?.type !== "mafia:engine-command" || !hasOwn(ENGINE_COMMANDS, event.data.action)) return;
+    ENGINE_COMMANDS[event.data.action](event.data.data || {});
+    lastReport = "";
+    reportEngine();
+  });
+  reportEngine();
+}
+
+const ENGINE_COMMANDS = {
+  hello: () => {},
+  start: () => {
+    if (state.sessionActive) return;
+    if (state.rolePlan === "auto") { applyRecommendedRoles(); state.rolesDealt = false; }
+    startGameSession();
+  },
+  end: () => resetSession(true),
+  pause: () => toggleAutoPause(),
+  skip: () => skipAhead(),
+  kick: ({ name }) => { if (state.sessionActive) releaseTablet(name); else removeStudent(name); },
+  "role-plan": ({ mode }) => {
+    if (state.sessionActive) return;
+    if (mode === "custom" && state.rolePlan === "auto") applyRecommendedRoles();
+    state.rolePlan = mode === "custom" ? "custom" : "auto";
+    state.rolesDealt = false;
+    saveState();
+  },
+  "role-count": ({ role, count }) => {
+    if (state.sessionActive || !ROLES[role] || role === "citizen") return;
+    const next = Math.max(ROLES[role].core ? 1 : 0, Math.min(10, Math.floor(Number(count)) || 0));
+    state.rolePlan = "custom";
+    state.enabledRoles[role] = next > 0;
+    state.roleCounts[role] = next;
+    state.rolesDealt = false;
+    saveState();
+  },
+  timer: ({ kind, seconds }) => setTimer(kind, seconds),
+  defense: ({ enabled }) => setDefenseOn(enabled),
+  "no-kill": ({ enabled }) => setNoKillVote(enabled),
+  "votes-out": ({ count }) => setVotesOut(count),
+  candidates: ({ count }) => setCandidateCount(count),
+  close: () => {
+    resetGameplayState();
+    state.sessionActive = false;
+    engineReady = false;
+    stopTabletRoom();
+    [STATE_STORAGE, TABLET_ROOM_STORAGE, GAME_STORAGE].forEach((key) => { try { localStorage.removeItem(key); } catch {} });
+  }
+};
+
+// Whatever the room is waiting for, the host may move on: open the count, settle it, or turn the page.
+function skipAhead() {
+  if (!state.sessionActive || ["mafia", "citizen"].includes(state.phase)) return;
+  if (state.tablet.ballot.open) revealTabletBallot();
+  else if (els.voteModal.classList.contains("is-hidden")) nextStep(true);
+  else if (pendingRevote) runRevote();
+  else executeVote(true);
+}
+
+function reportEngine() {
+  if (!isEngine || !engineReady || window.parent === window) return;
+  const counts = state.rolePlan === "auto" ? GameRules.recommendedRoles(state.students.length) : randomRolePlan();
+  const plan = Object.fromEntries(ROLE_KEYS.map((role) => [role, counts[role] || 0]));
+  plan.citizen = state.students.length - ASSIGNABLE_ROLES.reduce((sum, role) => sum + plan[role], 0);
+  const finished = ["mafia", "citizen"].includes(state.phase);
+  const report = {
+    status: state.tablet.status,
+    room: tabletRoom?.room || "",
+    key: tabletRoom?.key || "",
+    qr: state.tablet.joinUrl ? tabletQrSvg(state.tablet.joinUrl) : "",
+    address: shortJoinAddress(),
+    students: state.students.map((name) => ({ name, icon: neutralIconFor(name), online: Boolean(own(state.tablet.online, name)), dead: state.publicDead.has(name) })),
+    session: state.sessionActive,
+    finished,
+    paused: state.autoPaused,
+    problem: state.sessionActive || state.students.length < 4 ? "" : rolePlanProblem(plan),
+    rolePlan: state.rolePlan,
+    roles: ROLE_KEYS.map((role) => ({ key: role, label: ROLES[role].label, team: ROLES[role].team, icon: ROLES[role].male, description: ROLES[role].description, count: plan[role] })),
+    rules: { votesOut: state.votesOut, candidates: plannedCandidates(), defenseOn: state.defenseOn, noKillVote: state.noKillVote, discuss: state.timers.discuss || AUTO_TIMERS.discuss }
+  };
+  const text = JSON.stringify(report);
+  if (text !== lastReport) {
+    lastReport = text;
+    window.parent.postMessage({ type: "mafia:engine", report }, window.location.origin);
+  }
+  saveGame();
+}
+
+const GAME_SETS = ["dead", "publicDead", "revealed", "selectedVoteCandidates"];
+const GAME_RECORDS = ["roles", "genders", "iconIndexes", "declared"];
+
+// A phone that reloads or wakes up without its page picks the game up where it was.
+function saveGame() {
+  try {
+    if (!state.sessionActive) { localStorage.removeItem(GAME_STORAGE); return; }
+    const { tablet, music, votes, ...game } = state;
+    GAME_SETS.forEach((field) => { game[field] = [...state[field]]; });
+    game.votes = [...votes];
+    localStorage.setItem(GAME_STORAGE, JSON.stringify({
+      room: tabletRoom?.room, savedAt: Date.now(), steps: STEPS, pendingRevote,
+      voteOpen: !els.voteModal.classList.contains("is-hidden"),
+      tablet: Object.fromEntries(TABLET_GAME_FIELDS.map((field) => [field, tablet[field]])), game
+    }));
+  } catch {}
+}
+
+function resumeGame() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(GAME_STORAGE) || "null"); } catch {}
+  if (!saved?.game?.sessionActive || !tabletRoom || saved.room !== tabletRoom.room || Date.now() - saved.savedAt > TABLET_ROOM_LIFETIME) return;
+  const record = (value) => Object.assign(Object.create(null), value);
+  Object.entries(saved.game).forEach(([field, value]) => {
+    if (!hasOwn(state, field)) return;
+    state[field] = GAME_SETS.includes(field) ? new Set(value) : field === "votes" ? new Map(value) : GAME_RECORDS.includes(field) ? record(value) : value;
+  });
+  TABLET_GAME_FIELDS.forEach((field) => {
+    const value = saved.tablet[field];
+    const nested = Object.fromEntries(["picks", "confirmed", "votes", "names"].filter((key) => value[key]).map((key) => [key, record(value[key])]));
+    state.tablet[field] = ["acked", "notes"].includes(field) ? record(value) : { ...value, ...nested };
+  });
+  STEPS = saved.steps;
+  pendingRevote = saved.pendingRevote;
+  state.muted = true;
+  // Nothing is shown twice: the shot was heard, the page only has to be drawn again.
+  showScreen("game");
+  if (["mafia", "citizen"].includes(state.phase)) {
+    setStage(state.phase, "");
+    updateEndNavigation();
+    return;
+  }
+  renderStep();
+  if (saved.voteOpen && !state.voteResolved) {
+    els.voteModal.classList.remove("is-hidden");
+    showVoteTally();
+  }
+}
+
+// ---- 개발자용 확인 화면 (dev.html) ---------------------------------------------
+// What dev.html may do to its own practice boards. Only pages opened with ?dev=… have it.
+function createDebug() {
+  const finished = () => ["mafia", "citizen"].includes(state.phase);
+  // The part of the game that is on now, in one word.
+  const scene = () => {
+    if (!state.sessionActive) return "ready";
+    if (finished()) return "end";
+    const step = STEPS[state.stepIndex];
+    if (step.mode === "roleCheck") return "role";
+    if (step.mode === "tabletNight" && state.tablet.night.open) return "night";
+    if (step.mode === "nightResult") return "dawn";
+    if (step.mode === "reporterNews") return "news";
+    if (step.mode === "revival") return "revival";
+    if (step.mode === "voteCandidate") {
+      if (state.voteResolved) return "verdict";
+      if (!els.voteModal.classList.contains("is-hidden")) return state.tablet.ballot.open ? "vote" : "tally";
+      return defenseLive() ? "defense" : state.defense.round === state.round ? "ballot" : "nominate";
+    }
+    if (isTargetSelectionMode()) return "pick";
+    return step.phase === "day" ? "discuss" : "page";
+  };
+  return {
+    snapshot: () => ({
+      scene: scene(), mode: STEPS[state.stepIndex]?.mode || "", round: state.round, phase: state.phase, step: state.stepIndex,
+      students: [...state.students], roles: { ...state.roles }, dead: [...state.dead], publicDead: [...state.publicDead],
+      revealed: [...state.revealed], declared: { ...state.declared }, online: { ...state.tablet.online }, claims: { ...state.tablet.claims },
+      session: state.sessionActive, paused: state.autoPaused, reveal: `${state.nightRevealStep}/${state.voteRevealStep}/${state.defense.index}/${state.revotes}`,
+      clownWinners: [...state.clownWinners], soldierUsed: [...state.soldierUsed], priestUsed: [...state.priestUsed],
+      message: els.sceneMessage.textContent.trim()
+    }),
+    room: () => tabletRoom?.room || "",
+    configure(settings) {
+      const { roleCounts, ...rest } = settings;
+      const { playMode, timers, ...plain } = rest;
+      Object.assign(state, plain);
+      if (timers) state.timers = { ...state.timers, ...timers };
+      if (roleCounts) {
+        ASSIGNABLE_ROLES.forEach((role) => {
+          state.enabledRoles[role] = Boolean(roleCounts[role]) || Boolean(ROLES[role].core);
+          state.roleCounts[role] = roleCounts[role] || 0;
+        });
+        state.rolesDealt = false;
+        state.rolePlan = "custom";
+      }
+      if (playMode) setPlayMode(playMode);
+      saveState();
+      renderSetup();
+    },
+    recommended: (count) => ({ ...GameRules.recommendedRoles(count) }),
+    problem: () => startProblem(),
+    setStudents(names) { setStudents(names); state.rolesDealt = false; ensureStudentState(); saveState(); renderSetup(); },
+    removeStudent,
+    // Given roles stay as they are when the game starts; an empty map deals at random again.
+    assign(roles) {
+      state.students.forEach((name) => { state.roles[name] = hasOwn(ROLES, roles[name]) ? roles[name] : "citizen"; });
+      Object.values(roles).filter((role) => ASSIGNABLE_ROLES.includes(role)).forEach((role) => { state.enabledRoles[role] = true; });
+      state.rolesDealt = Object.keys(roles).length > 0;
+      saveState();
+      renderSetup();
+    },
+    start() { if (isGroupMode() && !state.rolesDealt) ENGINE_COMMANDS.start(); else startGameSession(); return state.sessionActive; },
+    end() { resetSession(true); },
+    skip: skipAhead,
+    pause: toggleAutoPause,
+    speed(times) { autoSpeed = Math.max(1, Number(times) || 1); timerRun = null; autoRun = null; },
+    tick() { tickTimer(); tickAuto(); },
+    // Without tablets the class taps on the board: does that for them.
+    boardPick() {
+      if (!state.sessionActive || finished()) return;
+      const mode = STEPS[state.stepIndex]?.mode || "";
+      const any = (list) => list[Math.floor(Math.random() * list.length)];
+      if (isTargetSelectionMode() && !selectedTargetForMode(mode)) {
+        const target = any(selectablePlayers(mode));
+        if (target) handlePlayerPick(target, mode);
+      } else if (scene() === "nominate" && !state.selectedVoteCandidates.size) {
+        GameRules.shuffle(alivePlayers()).slice(0, maxCandidates()).forEach((name) => handlePlayerPick(name, mode));
+      } else if (scene() === "tally" && !pendingRevote && !isTabletMode() && ![...state.votes.values()].some(Boolean)) {
+        const keys = [...state.votes.keys()];
+        alivePlayers().forEach(() => { const key = any(keys); state.votes.set(key, state.votes.get(key) + 1); });
+        renderVoteTally();
+      }
+    }
+  };
+}
+
 let gestureStart = null;
 
 function isModalOpen() {
@@ -3658,10 +4661,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (action === "revote") {
-    if (!pendingRevote) return;
-    const { tied } = pendingRevote;
-    state.selectedVoteCandidates = new Set(tied.filter((key) => key !== NO_KILL));
-    startVote({ ...pendingRevote, noKill: tied.includes(NO_KILL) });
+    runRevote();
     return;
   }
   if (action === "copy-join-link") { copyJoinLink(); return; }
@@ -3677,7 +4677,7 @@ document.addEventListener("click", (event) => {
   if (action === "release-tablet" && state.sessionActive && !window.confirm(`${actionTarget.dataset.name} 학생의 태블릿 연결을 끊을까요? 그 태블릿에서 이름을 다시 골라야 해요.`)) return;
   if (action === "open-role-settings") { teacherTab = "roles"; openTeacherGuide(); return; }
   if (action === "open-rule-settings") { teacherTab = "rules"; openTeacherGuide(); return; }
-  const remoteActions = ["save-students", "new-session", "random-roles", "set-gender", "assign-role", "start-game", "reset-audio", "set-play-mode", "set-join-mode", "set-candidate-mode", "set-no-kill-vote", "set-votes-out", "set-defense", "declare-role", "defense-next", "release-tablet", "remove-student"];
+  const remoteActions = ["save-students", "new-session", "random-roles", "set-gender", "assign-role", "start-game", "reset-audio", "set-play-mode", "set-join-mode", "set-candidate-mode", "set-no-kill-vote", "set-votes-out", "set-defense", "toggle-auto", "set-auto-play", "set-voice", "set-caption-plate", "set-candidate-count", "change-candidates", "recommend-roles", "declare-role", "defense-next", "release-tablet", "remove-student"];
   if (isTeacherWindow && remoteActions.includes(action)) {
     teacherCommand(action, { ...actionTarget.dataset, role: state.teacherRole, text: els.studentInput.value });
     return;
@@ -3707,6 +4707,15 @@ document.addEventListener("click", (event) => {
   if (action === "close-vote") closeVote();
   if (action === "start-vote") startVote();
   if (action === "execute-vote") executeVote();
+  if (action === "toggle-auto") toggleAutoPause();
+  if (action === "show-group-help") { prepGroup = !prepGroup; renderPrepRoom(); }
+  if (action === "set-play-mode" && prepGroup) { prepGroup = false; renderPrepRoom(); }
+  if (action === "set-auto-play") setAutoPlay(actionTarget.dataset.enabled);
+  if (action === "set-voice") setVoiceOn(actionTarget.dataset.enabled);
+  if (action === "set-caption-plate") setCaptionPlate(actionTarget.dataset.enabled);
+  if (action === "set-candidate-count") setCandidateCount(actionTarget.dataset.count);
+  if (action === "change-candidates") changeCandidates(actionTarget.dataset.count);
+  if (action === "recommend-roles") recommendRoles();
   if (action === "confirm-target") confirmFocusedTarget();
   if (action === "toggle-music") toggleMusic();
   if (action === "stop-music") stopMusic();
@@ -3894,6 +4903,13 @@ window.addEventListener("message", (event) => {
     "set-no-kill-vote": () => setNoKillVote(data.enabled),
     "set-votes-out": () => setVotesOut(data.count),
     "set-defense": () => setDefenseOn(data.enabled),
+    "toggle-auto": () => toggleAutoPause(),
+    "set-auto-play": () => setAutoPlay(data.enabled),
+    "set-voice": () => setVoiceOn(data.enabled),
+    "set-caption-plate": () => setCaptionPlate(data.enabled),
+    "set-candidate-count": () => setCandidateCount(data.count),
+    "change-candidates": () => changeCandidates(data.count),
+    "recommend-roles": () => recommendRoles(),
     "timer-setting": () => setTimer(data.kind, data.seconds),
     "declare-role": () => declareRole(data.name, data.role, true),
     "defense-next": () => advanceDefense(),
@@ -3943,7 +4959,7 @@ window.addEventListener("resize", () => {
 // Keeping the decoded images referenced lets the browser show them without a pause.
 const preloadedArt = [];
 function preloadArt() {
-  if (preloadedArt.length || isTeacherWindow) return;
+  if (preloadedArt.length || isTeacherWindow || isEngine) return;
   const urls = new Set([
     "./assets/night-street.webp", "./assets/day-street.webp",
     "./assets/mafia-shooting-cutout.webp", "./assets/fallen-victim-cutout.webp", "./assets/doctor-save-scene.webp",
@@ -3965,6 +4981,7 @@ function preloadArt() {
 }
 
 loadState();
+renderCaptionPlate();
 if (isTeacherWindow) {
   showTeacherWindow();
   const requestSnapshot = () => {
@@ -3975,9 +4992,11 @@ if (isTeacherWindow) {
   setInterval(requestSnapshot, 2000);
 } else {
   if (isTabletMode()) startTabletRoom();
-  setInterval(tickTimer, 250);
+  setInterval(() => { tickTimer(); tickAuto(); }, 250);
   renderSetup();
   renderTabletLobby();
+  if (isEngine) startEngine();
+  if (DEV_NAME) window.MafiaDebug = createDebug();
   if (document.readyState === "complete") setTimeout(preloadArt, 300);
   else window.addEventListener("load", () => setTimeout(preloadArt, 300), { once: true });
 }

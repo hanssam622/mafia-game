@@ -13,6 +13,16 @@ const roles = { 가윤: 'mafia', 나래: 'police', 다온: 'doctor', 라희: 'ci
 const withTablet = students.slice(0, 5); // 바다 has no tablet; the teacher fills in for them.
 const picked = { 가윤: 'female', 나래: 'female', 다온: 'male', 라희: 'female', 마루: 'male' };
 
+// Where to press. The page may be drawing itself anew at that very moment, and then there is no box yet.
+async function boxOf(locator) {
+  for (let i = 0; i < 40; i += 1) {
+    const box = await locator.boundingBox();
+    if (box) return box;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`nothing to press: ${locator}`);
+}
+
 async function shot(page, name) {
   await page.waitForFunction(() => [...document.images].filter((img) => img.getClientRects().length).every((img) => img.complete));
   await page.screenshot({ path: `${out}/tablet-${name}.png`, animations: 'disabled' });
@@ -33,7 +43,7 @@ async function waitScreen(page, text) {
   await page.waitForFunction((needle) => document.querySelector('#screen').textContent.includes(needle), text, { timeout: 8000 });
 }
 async function hold(page, selector, read) {
-  const box = await page.locator(selector).boundingBox();
+  const box = await boxOf(page.locator(selector));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   const value = await read();
@@ -403,7 +413,7 @@ async function runTrouble() {
 
     // A friend takes a seat while a finger is on a name: the tap still counts.
     await police.waitForSelector('[data-claim="나래"]');
-    const box = await police.locator('[data-claim="나래"]').boundingBox();
+    const box = await boxOf(police.locator('[data-claim="나래"]'));
     await police.mouse.move(box.x + 20, box.y + 20);
     await police.mouse.down();
     await board.evaluate(() => { state.tablet.claims['아름'] = 'x'.repeat(24); saveState(); });

@@ -13,6 +13,7 @@
         <span class="room-chip" id="roomChip"></span>
         <button class="ghost leave-button" data-action="leave">나가기</button>
       </header>
+      <button class="ghost host-button is-hidden" id="hostButton" data-action="open-host">방장 메뉴</button>
       <div class="connection-banner is-hidden" id="banner" role="status"></div>
       <div class="timer-chip is-hidden" id="timerChip" aria-live="off"></div>
       <section class="screen" id="screen" aria-live="polite"></section>
@@ -21,6 +22,7 @@
         <span id="infoHint">누르고 있는 동안만 보여요</span>
       </footer>
       <div class="info-sheet is-hidden" id="infoSheet" aria-hidden="true"></div>
+      <div class="host-sheet is-hidden" id="hostSheet" role="dialog" aria-modal="true" aria-label="방장 메뉴"></div>
     </main>
     <script src="./tablet-net.js"></script>
     <script src="./play.js"></script>

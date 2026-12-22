@@ -205,7 +205,8 @@ async function run() {
       const { context, page, errors } = await startFixture(browser, 10, undefined, { defenseOn: true, votesOut: 2, timers: { discuss: 30, defense: 45 } });
       assert.equal(await page.locator('#prepRoom [data-action="set-votes-out"][data-count="2"]').getAttribute('aria-checked'), 'true');
       assert.equal(await page.locator('#prepRoom [data-action="set-defense"]').getAttribute('aria-checked'), 'true');
-      assert.match(await page.locator('#prepRoom [data-action="open-rule-settings"]').textContent(), /낮 토론 30초/);
+      assert.equal(await page.locator('#prepRoom [data-action="open-rule-settings"]').textContent(), '타이머 2개 켬');
+      assert.match(await page.locator('#prepRoom [data-action="open-rule-settings"]').getAttribute('title'), /낮 토론 30초/);
       await begin(page);
       await goTo(page, 'mafiaTarget');
       await pick(page, '학생10');

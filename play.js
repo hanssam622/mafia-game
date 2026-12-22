@@ -9,8 +9,19 @@
     infoSheet: document.querySelector("#infoSheet"),
     topBar: document.querySelector("#topBar"),
     roomChip: document.querySelector("#roomChip"),
-    timerChip: document.querySelector("#timerChip")
+    timerChip: document.querySelector("#timerChip"),
+    hostButton: document.querySelector("#hostButton"),
+    hostSheet: document.querySelector("#hostSheet")
   };
+  const pageParams = new URLSearchParams(window.location.search);
+  const DEV_NAME = /^[a-z0-9-]{1,20}$/.test(pageParams.get("dev") || "") ? pageParams.get("dev") : "";
+  const STORAGE = `${DEV_NAME ? `dev-${DEV_NAME}-` : ""}mafiaTablet`;
+  // 학생끼리: this device made the room. The game itself runs in a hidden frame (index.html?engine=1).
+  const isHost = pageParams.get("make") === "1";
+  let engine = null;
+  let hostOpen = false;
+  let hostTab = "";
+  let hostClosing = false;
   const CODE_LENGTH = 5;
   // The board sends the key for this choice with each ballot; only the words live here.
   const NO_KILL_LABEL = "아무도 죽이지 말자";
@@ -67,8 +78,13 @@
   }
 
   function renderTimer() {
+    const stopped = Boolean(joined && view?.session && view.paused);
     const show = Boolean(timer && joined && view?.session);
-    els.timerChip.classList.toggle("is-hidden", !show);
+    els.timerChip.classList.toggle("is-hidden", !show && !stopped);
+    if (!show && stopped) {
+      els.timerChip.classList.remove("is-ending");
+      els.timerChip.innerHTML = `<span>${inGroup() ? "방장이" : "선생님이"} 다시 시작하면 이어져요</span><b>멈춤</b>`;
+    }
     if (!show) return;
     const left = timer.paused ? timer.ms : timer.deadline - Date.now();
     els.timerChip.classList.toggle("is-ending", !timer.paused && left <= 10000);
@@ -76,11 +92,11 @@
   }
 
   function loadSaved() {
-    try { return JSON.parse(localStorage.getItem("mafiaTablet") || "{}") || {}; } catch { return {}; }
+    try { return JSON.parse(localStorage.getItem(STORAGE) || "{}") || {}; } catch { return {}; }
   }
 
   function saveSaved(patch) {
-    try { localStorage.setItem("mafiaTablet", JSON.stringify({ ...loadSaved(), ...patch })); } catch {}
+    try { localStorage.setItem(STORAGE, JSON.stringify({ ...loadSaved(), ...patch })); } catch {}
   }
 
   function renderBanner() {
@@ -88,20 +104,32 @@
     // Stopped for good: the room is gone or full. Only a new room number helps.
     const ended = status === "closed" || status === "full";
     if (joined && status === "replaced") text = "다른 창에서 이 게임에 접속했어요. 이 창은 닫아 주세요.";
-    else if (joined && status === "closed") text = "이 방은 닫혔어요. 칠판에 있는 방 번호를 다시 넣어 주세요.";
+    else if (joined && status === "closed") text = "이 방은 닫혔어요. 방 번호를 다시 넣어 주세요.";
     else if (joined && status === "full") text = "방이 가득 찼어요. 선생님께 알려 주세요.";
     else if (joined && status === "busy") text = "지금은 서버에 연결할 수 없어요. 몇 분 뒤에 저절로 다시 연결해요.";
     else if (joined && status !== "online") text = failures >= 3 ? "연결이 안 돼요. 와이파이를 확인하거나 방 번호를 다시 넣어보세요." : "연결하는 중…";
-    else if (joined && !hostOnline) text = "선생님 화면을 기다리는 중…";
+    else if (joined && !hostOnline) text = inGroup() ? "방장 기기가 잠들었거나 연결이 끊겼어요. 방장에게 화면을 켜 달라고 말해 주세요." : "선생님 화면을 기다리는 중…";
     const offerLeave = joined && (ended || (failures >= 3 && status !== "online" && status !== "busy"));
     els.banner.innerHTML = text ? `<span>${escapeHTML(text)}</span>${offerLeave ? '<button class="ghost" data-action="leave">방 번호 다시 넣기</button>' : ""}` : "";
     els.banner.classList.toggle("is-hidden", !text);
   }
 
+  // No board and no teacher: everything is on this screen.
+  function inGroup() {
+    return isHost || Boolean(view?.group || lobby?.group);
+  }
+
+  // What to do after choosing: look at the board, or here at who is still choosing.
+  function waitLine() {
+    if (!inGroup()) return "칠판을 보세요.";
+    const progress = view.progress;
+    return progress ? `친구들을 기다리고 있어요. (${progress.done} / ${progress.total}명)` : "잠시만 기다려요.";
+  }
+
   // Room number and the way out, only while nothing in the game depends on this tablet yet.
   function renderTopBar() {
     const show = Boolean(joined) && (Boolean(lobby) || view?.screen === "wait" || !view);
-    els.topBar.classList.toggle("is-hidden", !show);
+    els.topBar.classList.toggle("is-hidden", !show || isHost);
     if (show) els.roomChip.textContent = `방 ${joined.room}`;
   }
 
@@ -109,6 +137,8 @@
     renderBanner();
     renderTopBar();
     renderTimer();
+    renderHostSheet();
+    if (!joined && isHost) { renderCenter("방을 만드는 중", hostClosing ? "방을 닫았어요." : "잠시만 기다려 주세요."); return; }
     if (!joined) { renderCode(); return; }
     els.app.dataset.phase = view?.phase || "night";
     const showInfo = Boolean(view?.session && view.role && !["role", "end"].includes(view.screen));
@@ -130,7 +160,7 @@
     els.screen.innerHTML = `
       <div class="code-screen">
         <header class="screen-head"><p class="eyebrow">교실 마피아</p><h1>방 번호를 입력하세요</h1>
-          <p>칠판에 보이는 다섯 자리 숫자예요.</p></header>
+          <p>칠판이나 방장 화면에 보이는 다섯 자리 숫자예요.</p></header>
         <div class="code-boxes${checking ? " is-checking" : ""}" aria-label="방 번호 ${code}">
           ${Array.from({ length: CODE_LENGTH }, (_, i) => `<span class="${i < code.length ? "is-filled" : ""}">${code[i] || ""}</span>`).join("")}
         </div>
@@ -141,6 +171,8 @@
             : "<span></span>").join("")}
         </div>
         ${last && !code ? `<button class="ghost" data-action="last-room">지난 방 ${last}(으)로 들어가기</button>` : ""}
+        <div class="make-room"><p>칠판도 선생님도 없이 친구들끼리 하려면</p>
+          <a class="button ghost" href="./play.html?make=1${DEV_NAME ? `&dev=${DEV_NAME}` : ""}">우리끼리 방 만들기</a></div>
       </div>`;
   }
 
@@ -172,7 +204,7 @@
     }
     codeError = found === undefined ? "인터넷에 연결되지 않았어요. 와이파이를 확인해 주세요."
       : found.busy ? "지금은 서버에 연결할 수 없어요. 몇 분 뒤에 다시 넣어 주세요."
-        : "그 번호의 방이 없어요. 칠판의 방 번호를 다시 확인해 주세요.";
+        : "그 번호의 방이 없어요. 방 번호를 다시 확인해 주세요.";
     code = "";
     renderCode();
   }
@@ -213,7 +245,7 @@
     const ready = typedName.trim() && typedGender;
     els.screen.innerHTML = `
       <header class="screen-head"><p class="eyebrow">교실 마피아</p><h1>내 이름을 입력하세요</h1>
-        <p>선생님과 친구들이 알아볼 수 있게 써 주세요.</p></header>
+        <p>${inGroup() ? "친구들이" : "선생님과 친구들이"} 알아볼 수 있게 써 주세요.</p></header>
       ${lobby.error ? `<p class="form-error" role="alert">${escapeHTML(lobby.error)}</p>` : ""}
       <form class="name-form" id="nameForm" autocomplete="off">
         <label class="sr-only" for="nameInput">이름</label>
@@ -242,11 +274,12 @@
   }
 
   function renderWait() {
+    if (isHost) { renderHostRoom(); return; }
     els.screen.innerHTML = `
       <div class="center-card">
         ${avatar(view.icon, "avatar large")}
         <h1>${escapeHTML(view.name)}</h1>
-        <p>준비 완료! 선생님이 게임을 시작하면 역할 카드가 나와요.</p>
+        <p>준비 완료! ${inGroup() ? "방장이" : "선생님이"} 게임을 시작하면 역할 카드가 나와요.</p>
         <button class="ghost" data-action="unclaim">이름 바꾸기</button>
       </div>`;
   }
@@ -259,7 +292,7 @@
     return `
       <img class="role-art" src="${escapeHTML(role.art)}" alt="">
       <strong>${escapeHTML(role.label)}</strong>
-      <span class="team team-${role.team}">${role.team === "mafia" ? "마피아 진영" : "시민 진영"}</span>
+      <span class="team team-${role.team}">${escapeHTML(role.teamLabel)}</span>
       <p>${escapeHTML(role.description)}</p>
       ${role.hint ? `<p class="hint">${escapeHTML(role.hint)}</p>` : ""}
       ${mates}`;
@@ -275,7 +308,7 @@
       </div>
       <footer class="action-bar">
         ${view.acked
-          ? '<p class="done">확인 완료! 칠판을 보세요.</p>'
+          ? `<p class="done">확인 완료! ${waitLine()}</p>`
           : `<button class="primary wide" data-action="ack" ${roleSeen ? "" : "disabled"}>${roleSeen ? "역할을 확인했어요" : "먼저 카드를 눌러 역할을 확인하세요"}</button>`}
       </footer>`;
   }
@@ -293,7 +326,7 @@
       <div class="center-card">
         <p class="eyebrow">${view.round}일차 밤</p>
         <h1>선택 완료!</h1>
-        <p>다른 친구들이 고를 때까지 기다려요. 밤이 끝나면 칠판을 보세요.</p>
+        <p>${inGroup() ? waitLine() : "다른 친구들이 고를 때까지 기다려요. 밤이 끝나면 칠판을 보세요."}</p>
         <button class="ghost" data-action="repick">다시 고르기</button>
       </div>`;
       return;
@@ -305,8 +338,8 @@
         <p class="hint" role="status" aria-live="polite">무엇을 고르는지는 아래 ‘내 정보 보기’를 누르고 있으면 보여요.</p></header>
       <div class="pick-grid">
         ${night.options.map((option) => `
-          <button class="pick-card${option.name === night.pick ? " is-selected" : ""}" data-pick="${escapeHTML(option.name)}" ${night.confirmed ? "disabled" : ""} aria-pressed="${option.name === night.pick}">
-            ${avatar(option.icon)}<span>${escapeHTML(option.name)}</span>${roleTag(option)}
+          <button class="pick-card${option.name === night.pick ? " is-selected" : ""}${option.grave ? " is-grave" : ""}" data-pick="${escapeHTML(option.name)}" ${night.confirmed ? "disabled" : ""} aria-pressed="${option.name === night.pick}">
+            ${avatar(option.icon)}<span>${escapeHTML(option.name)}</span>${option.grave ? "<small>탈락</small>" : ""}${roleTag(option)}
             ${(picksByTarget.get(option.name) || []).map((mate) => `<em class="mate-tag">${escapeHTML(mate)}</em>`).join("")}
           </button>`).join("")}
       </div>
@@ -322,7 +355,7 @@
       <div class="center-card">
         <p class="eyebrow">${view.round}일차 낮</p>
         <h1>지목 완료!</h1>
-        <p>칠판을 보세요.</p>
+        <p>${waitLine()}</p>
         <button class="ghost" data-action="renominate">다시 고르기</button>
       </div>`;
       return;
@@ -330,7 +363,7 @@
     els.screen.innerHTML = `
       <header class="screen-head"><p class="eyebrow">${view.round}일차 낮</p><h1>마피아로 의심되는 친구는?</h1>
         <p class="prompt">한 명을 지목하세요. 많이 지목된 친구가 투표 후보가 돼요.</p>
-        <p class="hint">칠판에는 지목된 수만 나오고, 누가 지목했는지는 나오지 않아요.</p></header>
+        <p class="hint">누가 누구를 지목했는지는 나오지 않아요.</p></header>
       <div class="pick-grid">
         ${nominate.options.map((option) => `
           <button class="pick-card${option.name === nominate.pick ? " is-selected" : ""}" data-nominate="${escapeHTML(option.name)}" ${nominate.confirmed ? "disabled" : ""} aria-pressed="${option.name === nominate.pick}">
@@ -355,7 +388,7 @@
       <div class="center-card">
         <p class="eyebrow">${view.round}일차 투표</p>
         <h1>투표 완료!</h1>
-        <p>비밀 투표예요. 칠판을 보세요.</p>
+        <p>비밀 투표예요. ${waitLine()}</p>
       </div>`;
       return;
     }
@@ -378,17 +411,19 @@
     const message = view.message || "선생님이 다음 장면을 진행하고 있어요.";
     // Keep the button under the student's finger while they are reading the result.
     const text = els.screen.querySelector("#boardMessage");
-    if (holding === "report" && text) { text.textContent = message; return; }
+    if (holding === "report" && (text || view.scene)) { if (text) text.textContent = message; return; }
     if (!view.declare) declareOpen = false;
     if (declareOpen) { renderDeclare(); return; }
     const declare = view.declare;
     const said = declare?.current && declare.options.find((option) => option.key === declare.current);
     const claims = (view.claims || []).filter((entry) => !entry.dead);
+    const ready = view.ready;
     els.screen.innerHTML = `
-      <div class="center-card">
-        <div class="board-mark" aria-hidden="true"></div>
+      <div class="center-card${view.scene ? " scene-card" : ""}">
+        ${view.scene ? sceneHtml(view.scene) : `<div class="board-mark" aria-hidden="true"></div>
         <h1>칠판을 보세요</h1>
-        <p id="boardMessage">${escapeHTML(message)}</p>
+        <p id="boardMessage">${escapeHTML(message)}</p>`}
+        ${ready ? `<button class="ghost ready-button" data-action="ready" ${ready.mine ? "disabled" : ""}>${ready.mine ? "토론을 마쳤어요" : "토론 그만하기"} (${ready.done} / ${ready.need}명)</button>` : ""}
         ${view.report ? `<button class="primary report-button" data-hold="report"><strong>${view.report.round}일차 밤 결과 확인</strong><small>누르고 있는 동안만 보여요</small></button>` : ""}
         ${declare ? `<button class="ghost declare-button" data-action="open-declare">${said ? `‘${escapeHTML(said.label)}’라고 밝혔어요 · 바꾸기` : "내 직업 밝히기"}</button>` : ""}
       </div>
@@ -397,12 +432,26 @@
       </ul><p class="hint">‘확정’은 기자가 밝혀낸 진짜 직업이에요. 나머지는 스스로 한 말이라 거짓말일 수도 있어요.</p></section>` : ""}`;
   }
 
+  // The scene everyone watches, when there is no board to watch it on.
+  function sceneHtml(scene) {
+    if (scene.news) {
+      return `<p class="eyebrow">${scene.round}일차 신문</p>
+        <div class="news"><img src="./assets/newspaper-template.webp" alt=""><img class="news-portrait" src="${escapeHTML(scene.news.portrait)}" alt=""><strong>${escapeHTML(scene.news.headline)}</strong></div>`;
+    }
+    const most = Math.max(1, ...(scene.tally || []).map((entry) => entry.count));
+    return `<p class="eyebrow">${scene.round}일차 ${scene.phase === "day" ? "낮" : "밤"}</p>
+      ${scene.art ? `<img class="scene-picture" src="${escapeHTML(scene.art)}" alt="">` : ""}
+      <h1 class="scene-lines${scene.tone ? ` is-${scene.tone}` : ""}">${scene.lines.map((line) => `<span${line.tone ? ` class="is-${line.tone}"` : ""}>${escapeHTML(line.text)}</span>`).join(" ")}</h1>
+      ${scene.tally ? `<ol class="tally">${scene.tally.map((entry) => `<li>${entry.icon ? avatar(entry.icon, "mini") : '<i class="mini no-kill-mark" aria-hidden="true"></i>'}<b>${escapeHTML(entry.name)}</b><i class="tally-bar"><i style="width:${Math.round((entry.count / most) * 100)}%"></i></i><span>${entry.count}표</span></li>`).join("")}</ol>` : ""}
+      ${scene.caption ? `<p>${escapeHTML(scene.caption)}</p>` : ""}`;
+  }
+
   // "나는 경찰이다": the choice shows on the board and on every tablet. It may be a lie.
   function renderDeclare() {
     const declare = view.declare;
     els.screen.innerHTML = `
       <header class="screen-head"><p class="eyebrow">${view.round}일차 낮</p><h1>내 직업 밝히기</h1>
-        <p>고른 직업이 칠판과 친구들 태블릿에 ‘나는 ○○!’로 보여요.</p>
+        <p>고른 직업이 ${inGroup() ? "친구들 화면에" : "칠판과 친구들 태블릿에"} ‘나는 ○○!’로 보여요.</p>
         <p class="hint">진짜인지 거짓말인지는 아무도 몰라요. 기자가 밝혀낸 직업만 ‘확정’으로 나와요.</p></header>
       <div class="pick-grid">
         ${declare.options.map((option) => `
@@ -421,17 +470,27 @@
     const defense = view.defense;
     const list = `<ol class="defense-order">${defense.order.map((entry) => `
       <li class="is-${entry.status}">${avatar(entry.icon, "mini")}<b>${escapeHTML(entry.name)}</b>${roleTag(entry)}<span>${entry.status === "speaking" ? "발언 중" : entry.status === "done" ? "발언 끝" : "대기"}</span></li>`).join("")}</ol>`;
+    const body = defense.body ? `<img class="defense-body" src="${escapeHTML(defense.body)}" alt="">` : "";
     els.screen.innerHTML = defense.mine ? `
       <header class="screen-head"><p class="eyebrow">최후 변론 ${defense.step} / ${defense.total}</p><h1>지금 내 차례예요</h1>
-        <p>일어나서 친구들에게 내가 마피아가 아닌 이유를 말해 보세요.</p></header>
-      ${list}
+        <p>${inGroup() ? "" : "일어나서 "}친구들에게 내가 마피아가 아닌 이유를 말해 보세요.</p></header>
+      ${body}${list}
       <footer class="action-bar"><button class="primary wide" data-action="defense-done">발언을 마쳤어요</button></footer>` : `
       <header class="screen-head"><p class="eyebrow">최후 변론 ${defense.step} / ${defense.total}</p><h1>${escapeHTML(defense.speaker)} 학생 차례</h1>
         <p>조용히 듣고, 누가 마피아인지 생각해 보세요.</p></header>
-      ${list}`;
+      ${body}${list}`;
   }
 
   function renderDead() {
+    if (view.scene) {
+      els.screen.innerHTML = `
+      <div class="center-card scene-card">
+        <p class="out-chip">${avatar(view.icon, "mini")}나는 탈락했어요 · 알게 된 것은 말하면 안 돼요</p>
+        ${sceneHtml(view.scene)}
+        ${view.progress ? `<p class="hint">친구들이 고르고 있어요. (${view.progress.done} / ${view.progress.total}명)</p>` : ""}
+      </div>`;
+      return;
+    }
     els.screen.innerHTML = `
       <div class="center-card ghost-card">
         ${avatar(view.icon, "avatar large")}
@@ -446,25 +505,31 @@
       <header class="screen-head end-head ${end.winner}">
         <p class="eyebrow">게임 종료</p>
         <h1>${end.winner === "mafia" ? "마피아 승리" : "시민 승리"}</h1>
-        <p class="result ${end.won ? "won" : "lost"}">${end.won ? "우리 진영이 이겼어요!" : "아쉽게 졌어요."}</p>
+        <p class="result ${end.won ? "won" : "lost"}">${end.solo ? (end.won ? "투표로 탈락하는 데 성공한 광대, 나도 승리!" : "투표로 탈락하지 못해 아쉽게 졌어요.") : end.won ? "우리 진영이 이겼어요!" : "아쉽게 졌어요."}</p>
       </header>
       <ul class="roster">
-        ${end.roster.map((entry) => `<li class="${entry.dead ? "is-dead" : ""}${entry.team === "mafia" ? " is-mafia" : ""}">${avatar(entry.icon, "mini")}<b>${escapeHTML(entry.name)}</b><span>${escapeHTML(entry.label)}</span></li>`).join("")}
-      </ul>`;
+        ${end.roster.map((entry) => `<li class="${entry.dead ? "is-dead" : ""}${entry.team === "mafia" ? " is-mafia" : ""}">${avatar(entry.icon, "mini")}<b>${escapeHTML(entry.name)}</b><span>${escapeHTML(entry.label)}${entry.crown ? " · 승리" : ""}</span></li>`).join("")}
+      </ul>
+      ${isHost ? '<footer class="action-bar"><button class="primary wide" data-host="end">한 판 더 하기</button></footer>' : inGroup() ? '<p class="hint end-hint">방장이 ‘한 판 더 하기’를 누르면 다시 시작해요.</p>' : ""}`;
   }
 
+  // What a role learned at night. Kept in the same dark, quiet card for every role.
   function noteText(note) {
-    if (note.result === "blocked") return "방해를 받아 조사하지 못했어요.";
-    if (note.result === "none") return "조사할 사람을 고르지 않았어요.";
+    if (note.result === "blocked") return note.kind ? "방해를 받아 알아내지 못했어요." : "방해를 받아 조사하지 못했어요.";
+    if (note.result === "none") return note.kind === "medium" ? "새로 탈락한 친구가 없어요." : note.kind ? "지켜볼 사람을 고르지 않았어요." : "조사할 사람을 고르지 않았어요.";
+    if (note.kind === "spy") return `직업은 ${note.text}`;
+    if (note.kind === "detective") return note.text ? `${note.text} 학생을 골랐어요` : "아무도 고르지 않았어요";
     return note.result === "O" ? "마피아예요" : "마피아가 아니에요";
   }
 
   function reportCard(report) {
-    const body = report.target
+    const body = report.people ? `<strong>탈락한 친구의 진짜 직업</strong><ul class="notes">${report.people.map((person) => `<li><b>${escapeHTML(person.name)}</b> → ${escapeHTML(person.text)}</li>`).join("")}</ul>`
+      : report.target && report.kind ? `<strong>${escapeHTML(report.target)}</strong><p>${escapeHTML(noteText(report))}</p>`
+      : report.target
       ? `<strong>${escapeHTML(report.target)}</strong><em class="report-mark ${report.result === "O" ? "mark-o" : "mark-x"}">${report.result}</em><p>${noteText(report)}</p>`
       : report.result
-        ? `<strong>조사 결과가 없어요</strong><p>${noteText(report)}</p>`
-        : "<strong>새로 알게 된 것이 없어요</strong><p>밤에 일어난 일은 칠판에서 함께 확인해요.</p>";
+        ? `<strong>${report.kind ? "알아낸 것이 없어요" : "조사 결과가 없어요"}</strong><p>${noteText(report)}</p>`
+        : `<strong>새로 알게 된 것이 없어요</strong><p>밤에 일어난 일은 ${inGroup() ? "화면" : "칠판"}에서 함께 확인해요.</p>`;
     return `<div class="info-card report-card"><span class="report-round">${report.round}일차 밤</span>${body}</div>`;
   }
 
@@ -482,9 +547,9 @@
     els.infoSheet.innerHTML = `
       <div class="info-card">
         ${task}
-        ${notes.length ? `<ul class="notes">${notes.map((note) => `<li><span>${note.round}일차</span>${note.target
+        ${notes.length ? `<ul class="notes">${notes.map((note) => `<li><span>${note.round}일차</span>${note.people ? note.people.map((person) => `<b>${escapeHTML(person.name)}</b> → ${escapeHTML(person.text)}`).join(", ") : note.kind && note.target ? `<b>${escapeHTML(note.target)}</b> → ${escapeHTML(noteText(note))}` : `${note.target
           ? `<b>${escapeHTML(note.target)}</b> → <em class="${note.result === "O" ? "mark-o" : "mark-x"}">${note.result}</em> `
-          : ""}${noteText(note)}</li>`).join("")}</ul>` : ""}
+          : ""}${noteText(note)}`}</li>`).join("")}</ul>` : ""}
         ${roleFront()}
       </div>`;
   }
@@ -504,6 +569,127 @@
       }
     }
     renderInfoSheet();
+  }
+
+  // ---- 방장 (host of a room without a board) ----
+  const discussChoices = [60, 90, 120, 180, 300, 420, 600];
+  const minutes = (seconds) => seconds < 60 ? `${seconds}초` : seconds % 60 ? `${Math.floor(seconds / 60)}분 ${seconds % 60}초` : `${seconds / 60}분`;
+
+  function startHost() {
+    const frame = document.createElement("iframe");
+    // `room` keeps the page's visitor counter out of it: this is the same visit.
+    frame.src = `./index.html?engine=1&room=1${DEV_NAME ? `&dev=${DEV_NAME}` : ""}`;
+    frame.className = "engine-frame";
+    frame.title = "게임 진행";
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
+    document.body.append(frame);
+    window.addEventListener("message", (event) => {
+      if (event.origin !== window.location.origin || event.source !== frame.contentWindow || event.data?.type !== "mafia:engine") return;
+      const before = engine;
+      engine = event.data.report;
+      if (hostClosing) return;
+      if (engine.room && joined?.room !== engine.room) { enterRoom({ room: engine.room, key: engine.key }); return; }
+      if (before?.session !== engine.session) hostOpen = false;
+      const show = () => {
+        if (view?.screen === "wait") renderHostRoom();
+        renderHostSheet();
+      };
+      // A button under the finger is not drawn again until it is let go.
+      if (pressing) heldMessages.push(show); else show();
+    });
+    startHost.frame = frame;
+    frame.addEventListener("load", () => tellEngine("hello"));
+  }
+
+  function tellEngine(action, data = {}) {
+    startHost.frame?.contentWindow?.postMessage({ type: "mafia:engine-command", action, data }, window.location.origin);
+  }
+
+  function hostSwitch(action, on, label) {
+    return `<button class="host-switch" role="switch" aria-checked="${on}" data-host="${action}" data-enabled="${!on}"><span>${label}</span><b>${on ? "켬" : "끔"}</b></button>`;
+  }
+
+  // The host's waiting room: how to join, who is here, which roles, and the start button.
+  function renderHostRoom() {
+    if (!engine) { renderCenter("방을 만드는 중", "잠시만 기다려 주세요."); return; }
+    const total = engine.students.length;
+    const custom = engine.rolePlan === "custom";
+    const roles = engine.roles.filter((role) => role.count > 0);
+    const waiting = total < 4 ? `4명부터 시작할 수 있어요 (지금 ${total}명)` : engine.problem;
+    const scroll = els.screen.querySelector(".host-room")?.scrollTop || 0;
+    els.screen.innerHTML = `
+      <div class="host-room">
+        <section class="host-card host-join">
+          <div class="host-qr">${engine.qr}</div>
+          <div><p class="eyebrow">친구들에게 보여 주세요</p>
+            <p class="host-code" aria-label="방 번호 ${escapeHTML(engine.room)}">${escapeHTML(engine.room)}</p>
+            <p class="hint">QR을 찍거나 ${escapeHTML(engine.address)}에서 방 번호를 넣어요.</p></div>
+        </section>
+        <section class="host-card"><h2>들어온 친구 ${total}명</h2>
+          <ul class="host-players">${engine.students.map((entry) => `<li class="${entry.online ? "" : "is-away"}">${avatar(entry.icon, "mini")}<b>${escapeHTML(entry.name)}</b>${entry.name === view?.name ? "<small>나 · 방장</small>" : `${entry.online ? "" : "<small>끊김</small>"}<button class="ghost small" data-host="kick" data-name="${escapeHTML(entry.name)}" aria-label="${escapeHTML(entry.name)} 내보내기">✕</button>`}</li>`).join("")}</ul>
+        </section>
+        <section class="host-card"><h2>직업</h2>
+          <div class="host-seg" role="radiogroup" aria-label="직업 정하기">
+            <button role="radio" aria-checked="${!custom}" data-host="role-plan" data-mode="auto">인원에 맞게 자동</button>
+            <button role="radio" aria-checked="${custom}" data-host="role-plan" data-mode="custom">직접 정하기</button></div>
+          ${custom ? `<ul class="host-roles">${engine.roles.filter((role) => role.key !== "citizen").map((role) => `
+            <li class="${role.count ? "" : "is-off"}">${avatar(role.icon, "mini")}<div><b>${escapeHTML(role.label)}</b><small>${escapeHTML(role.description)}</small></div>
+              <button class="ghost small" data-host="role-count" data-role="${role.key}" data-count="${role.count - 1}" ${role.count ? "" : "disabled"} aria-label="${escapeHTML(role.label)} 줄이기">−</button><span>${role.count}</span>
+              <button class="ghost small" data-host="role-count" data-role="${role.key}" data-count="${role.count + 1}" aria-label="${escapeHTML(role.label)} 늘리기">+</button></li>`).join("")}</ul>` : ""}
+          <p class="host-mix">${total < 4 ? "4명이 모이면 직업이 정해져요." : roles.map((role) => `<span class="team-${role.team}">${escapeHTML(role.label)} ${role.count}</span>`).join("")}</p>
+        </section>
+        <section class="host-card"><h2>규칙</h2>
+          <label class="host-row"><span>토론 시간</span><select data-host-timer="discuss">${discussChoices.map((seconds) => `<option value="${seconds}" ${engine.rules.discuss === seconds ? "selected" : ""}>${minutes(seconds)}</option>`).join("")}</select></label>
+          <label class="host-row"><span>투표 후보 <small>3~4명 권장</small></span><select data-host-candidates>${[2, 3, 4, 5, 6].map((count) => `<option ${engine.rules.candidates === count ? "selected" : ""} value="${count}">${count}명</option>`).join("")}</select></label>
+          ${hostSwitch("defense", engine.rules.defenseOn, "최후 변론")}
+          ${hostSwitch("no-kill", engine.rules.noKillVote, `‘${NO_KILL_LABEL}’ 선택지`)}
+        </section>
+        <div class="host-more"><button class="ghost" data-action="unclaim">내 이름 바꾸기</button>
+          <button class="ghost" data-host="close">방 닫기</button></div>
+        <footer class="action-bar">
+          <button class="primary wide" data-host="start" ${waiting ? "disabled" : ""}>${waiting ? escapeHTML(waiting) : `${total}명으로 게임 시작`}</button>
+        </footer>
+      </div>`;
+    els.screen.querySelector(".host-room").scrollTop = scroll;
+  }
+
+  // During the game: pause, move on, let someone back in, or stop.
+  function renderHostSheet() {
+    const show = isHost && Boolean(engine?.session) && view?.screen !== "end";
+    els.hostButton.classList.toggle("is-hidden", !show);
+    if (!show) hostOpen = false;
+    els.hostButton.textContent = engine?.paused ? "멈춤 · 방장 메뉴" : "방장 메뉴";
+    els.hostSheet.classList.toggle("is-hidden", !hostOpen);
+    if (!hostOpen) { els.hostSheet.innerHTML = ""; return; }
+    const away = engine.students.filter((entry) => !entry.online && !entry.dead);
+    els.hostSheet.innerHTML = `<div class="host-card">
+        <h2>방장 메뉴 <small>방 번호 ${escapeHTML(engine.room)}</small></h2>
+        <button class="${engine.paused ? "primary" : "ghost"} wide" data-host="pause">${engine.paused ? "다시 진행하기" : "잠시 멈추기"}</button>
+        <button class="ghost wide" data-host="skip">기다리지 않고 다음으로</button>
+        <p class="hint">이 화면을 끄면 모두의 게임이 멈춰요. 다시 켜면 이어집니다.</p>
+        ${away.length ? `<h2>연결이 끊긴 친구</h2><ul class="host-players">${away.map((entry) => `<li>${avatar(entry.icon, "mini")}<b>${escapeHTML(entry.name)}</b><button class="ghost small" data-host="kick" data-name="${escapeHTML(entry.name)}">연결 끊기</button></li>`).join("")}</ul>
+          <p class="hint">다른 기기로 들어오려면 ‘연결 끊기’를 누른 뒤 같은 이름으로 다시 들어오게 하세요. 그동안은 시간이 다 되면 저절로 넘어가요.</p>` : ""}
+        <button class="ghost wide" data-host="end">게임 끝내기</button>
+        <button class="primary wide" data-action="close-host">닫기</button>
+      </div>`;
+  }
+
+  function hostAction(target) {
+    const action = target.dataset.host;
+    if (action === "end" && view?.screen !== "end" && !window.confirm("진행 중인 게임을 끝낼까요? 친구들은 방에 그대로 남아요.")) return;
+    if (action === "skip" && !window.confirm("아직 고르지 않은 친구가 있어도 다음으로 넘어갈까요?")) return;
+    if (action === "kick" && !window.confirm(`${target.dataset.name} 학생을 ${engine?.session ? "연결 끊기 할까요?" : "내보낼까요?"}`)) return;
+    if (action === "close") {
+      if (!window.confirm("방을 닫을까요? 들어온 친구들의 연결이 모두 끊겨요.")) return;
+      hostClosing = true;
+      tellEngine("close");
+      setTimeout(() => { window.location.href = `./play.html${DEV_NAME ? `?dev=${DEV_NAME}` : ""}`; }, 400);
+      return;
+    }
+    if (["end", "skip", "start"].includes(action) || (action === "pause" && engine?.paused)) hostOpen = false;
+    tellEngine(action, { ...target.dataset });
+    renderHostSheet();
   }
 
   function send(message) {
@@ -547,6 +733,9 @@
     keepAwake();
     const target = event.target.closest("button");
     if (!target || target.disabled) return;
+    if (target.dataset.host) { hostAction(target); return; }
+    if (target.dataset.action === "open-host") { hostOpen = true; renderHostSheet(); return; }
+    if (target.dataset.action === "close-host") { hostOpen = false; renderHostSheet(); return; }
     if (target.dataset.key) { pressKey(target.dataset.key); return; }
     if (target.dataset.gender) {
       typedGender = target.dataset.gender;
@@ -599,6 +788,12 @@
     if (action === "renominate" && view?.nominate) { sendChoice({ t: "nominate", target: view.nominate.pick, confirm: false }); view.nominate.confirmed = false; renderNominate(); }
     if (action === "open-declare" && view?.declare) { declareOpen = true; renderBoard(); return; }
     if (action === "close-declare") { declareOpen = false; renderBoard(); return; }
+    if (action === "ready" && view?.ready && !view.ready.mine) {
+      send({ t: "ready" });
+      view.ready = { ...view.ready, mine: true, done: view.ready.done + 1 };
+      renderBoard();
+      return;
+    }
     if (action === "defense-done" && view?.defense?.mine) {
       send({ t: "defenseDone" });
       view.defense.mine = false;
@@ -648,6 +843,11 @@
     typedName = event.target.value;
     const submit = els.screen.querySelector('#nameForm [type="submit"]');
     if (submit) submit.disabled = !(typedName.trim() && typedGender) || joining;
+  });
+  document.addEventListener("change", (event) => {
+    const kind = event.target.dataset?.hostTimer;
+    if (kind) tellEngine("timer", { kind, seconds: event.target.value });
+    if (event.target.matches?.("[data-host-candidates]")) tellEngine("candidates", { count: event.target.value });
   });
   document.addEventListener("submit", (event) => {
     if (event.target.id !== "nameForm") return;
@@ -757,7 +957,9 @@
     typedGender = ["male", "female"].includes(saved.gender) ? saved.gender : "";
   }
   setInterval(renderTimer, 250);
+  if (isHost) startHost();
   const fromLink = TabletNet.parseJoinHash(window.location.hash);
-  if (fromLink) enterRoom(fromLink);
+  // The host's room comes from the game in the hidden frame, which remembers it through a reload.
+  if (fromLink && !isHost) enterRoom(fromLink);
   else render();
 })();

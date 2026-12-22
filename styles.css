@@ -32,7 +32,7 @@ h2 { font-size: 20px; }
 .hud { top: 16px; }
 .hud-actions { display: flex; gap: 8px; }
 .bottom-bar { bottom: 16px; }
-.bottom-bar > button { min-width: 94px; }
+.bottom-bar > button, .bottom-go > button { min-width: 94px; }
 .status-pill { position: absolute; left: 50%; transform: translateX(-50%); font-size: 14px; padding: 8px 26px; border-bottom: 1px solid #ffffff50; font-weight: 800; pointer-events: none; }
 .step-counter { font-size: 13px; font-variant-numeric: tabular-nums; color: #f1f5ee; text-shadow: 0 2px 4px #000; }
 .stage-content { position: absolute; z-index: 2; inset: 82px 32px 80px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 20px; min-width: 0; min-height: 0; text-align: center; }
@@ -308,6 +308,16 @@ input[type="number"] { width: 62px; padding: 6px; border: 1px solid #ccd6cf; bor
 .rule-seg button { min-height: 0; padding: 3px 12px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font-size: 14px; }
 .rule-seg button[aria-checked="true"] { background: var(--accent); color: #1d1606; }
 .rule-config .rule-seg { display: inline-flex; flex: none; }
+/* − 2명 ＋: the number set for a game, and the day's own number beside 다음. */
+.rule-seg.is-stepper b { min-width: 2.6em; color: white; text-align: center; white-space: nowrap; }
+.rule-seg.is-stepper button { display: grid; place-items: center; padding: 0 12px; color: white; font-weight: 800; }
+.rule-seg.is-stepper button:hover:not(:disabled) { background: #ffffff24; }
+.rule-seg.is-stepper button:disabled { background: transparent; opacity: .3; }
+.rule-seg.is-light.is-stepper b, .rule-seg.is-light.is-stepper button { color: #1f3a2d; }
+.bottom-go { display: flex; align-items: center; gap: 14px; }
+.candidate-step .rule-seg { background: #0b171ce6; border: 1px solid #ffffff40; font-size: 17px; }
+.candidate-step .rule-seg button { min-width: 48px; min-height: 48px; padding: 0; font-size: 22px; }
+.candidate-step .rule-seg b { font-size: 19px; }
 .rule-seg.is-light { padding: 4px; background: #eef3f0; color: #4e6458; font-size: 15px; }
 .rule-seg.is-light button { padding: 6px 16px; color: #4e6458; font-size: 15px; }
 .rule-seg.is-light button[aria-checked="true"] { background: #256848; color: white; }
@@ -570,7 +580,9 @@ input[type="number"] { width: 62px; padding: 6px; border: 1px solid #ccd6cf; bor
 .status-pill[data-phase="night"] svg { color: #c3cffc; }
 .status-pill[data-phase="day"] svg { color: #ffd36b; }
 .message.is-lines { white-space: pre-line; }
-.message { text-shadow: 0 2px 2px #000d, 0 3px 16px #000c, 0 0 36px #0009; }
+/* No plate behind the lines unless 자막 배경 is on, so the outline has to carry them over a bright street. */
+.message, .player-token span, .defense-person figcaption strong { text-shadow: 0 0 2px #000, 0 0 3px #000, 0 1px 3px #000, 0 2px 6px #000d, 0 3px 16px #000b; }
+.message { text-shadow: 0 0 2px #000, 0 0 4px #000, 0 2px 3px #000, 0 2px 8px #000d, 0 4px 20px #000c, 0 0 40px #0009; }
 /* Who is out: a labelled panel, large enough to read */
 .graveyard { top: 82px; bottom: auto; width: 150px; max-height: calc(100% - 166px); gap: 8px; padding: 10px 10px 12px; border: 1px solid #ffffff26; border-radius: 12px; background: #0b171cb8; }
 .graveyard::before { content: "탈락"; flex: none; color: #ffb3bd; font-size: 14px; font-weight: 800; }
@@ -595,7 +607,7 @@ input[type="number"] { width: 62px; padding: 6px; border: 1px solid #ccd6cf; bor
 .stage.is-target-select .player-token img { width: 46px; height: 46px; }
 .stage.is-target-select .player-token span { font-size: 18px; }
 .target-details button { min-width: 180px; min-height: 56px; border-radius: 10px; font-size: 20px; }
-.bottom-bar > #nextButton { min-width: 132px; min-height: 50px; border-radius: 10px; font-size: 18px; box-shadow: 0 6px 20px #0006; }
+.bottom-bar #nextButton { min-width: 132px; min-height: 50px; border-radius: 10px; font-size: 18px; box-shadow: 0 6px 20px #0006; }
 /* Hand-count vote: faces, counts and a bar the class can follow */
 .vote-modal { width: min(880px, 100%); gap: 14px; padding: 24px 28px; }
 .vote-modal h2 { font-size: 26px; }
@@ -624,10 +636,12 @@ i.vote-face.is-no-kill { border: 3px dashed var(--green); background: radial-gra
 .player-token.vote-selected img { outline-width: 6px; box-shadow: 0 0 0 12px #edca7638, 0 0 30px #edca7680; }
 .player-token.vote-selected::after { content: "✓ 후보"; position: absolute; top: max(0px, calc(50% - 76px)); right: calc(50% + 22px); padding: 3px 10px; border: 2px solid #fff; border-radius: 99px; background: var(--accent); color: #182119; font-size: 15px; font-weight: 900; white-space: nowrap; box-shadow: 0 3px 10px #0008; }
 .circle-view .player-token.vote-selected::after { top: -8px; right: calc(50% + 12px); }
-.circle-board.has-picks .player-token:not(.vote-selected) { opacity: .52; }
-.circle-board.has-picks .player-token:not(.vote-selected):hover { opacity: .8; }
+/* Those not put up fade by their face only: a faded name is hard to read without a plate. */
+.circle-board.has-picks .player-token:not(.vote-selected) img { opacity: .5; }
+.circle-board.has-picks .player-token:not(.vote-selected):hover img { opacity: .8; }
+.circle-board.has-picks .player-token:not(.vote-selected) span { color: #dfe6e2; }
 /* 다음 waits for a choice: it still answers a press, but looks idle */
-.bottom-bar > #nextButton.is-waiting { border-color: #ffffff40; background: #0b171ccc; color: #b9c4be; box-shadow: none; }
+.bottom-bar #nextButton.is-waiting { border-color: #ffffff40; background: #0b171ccc; color: #b9c4be; box-shadow: none; }
 /* Teacher: what the role chips do, and roles coloured on the cards */
 .teacher-role-hint { margin-left: 10px; color: #65786d; font-size: 13px; }
 .teacher-role-tabs button.is-mafia:not(.active) { color: #b3263a; }
@@ -648,7 +662,7 @@ i.vote-face.is-no-kill { border: 3px dashed var(--green); background: radial-gra
 .police-card span { font-size: 150px; }
 .police-card p { font-size: 42px; font-weight: 800; }
 /* Plain day / night lines sit on a soft dark band so they read over bright art */
-.stage:not(.is-selecting):not(.is-victory):not(.has-scene-art):not(.is-defense) .message:not(:empty) { width: auto; padding: 14px 32px; border-radius: 18px; background: radial-gradient(ellipse at center, #050c12b3 0%, #050c1280 60%, #050c1200 100%); }
+.stage:not(.is-selecting):not(.is-victory):not(.has-scene-art):not(.is-defense) .message:not(:empty) { width: auto; padding: 14px 32px; border-radius: 18px; }
 /* Student pages on the board: big enough to hit with a finger */
 .pager button, .player-pager button { width: 52px; min-height: 48px; font-size: 24px; }
 .player-pager { font-size: 17px; font-weight: 700; }
@@ -702,8 +716,8 @@ input[type="number"]:disabled { border-color: #dde4df; background: #e7ece9; colo
 .prep-body.is-tablet .join-text { width: 100%; justify-items: center; text-align: center; }
 .prep-body.is-tablet .join-code { width: 100%; }
 @media (min-width: 1600px) and (min-height: 900px) {
-  .hud button, .bottom-bar > button { min-height: 50px; padding: 10px 20px; font-size: 17px; }
-  .bottom-bar > #nextButton { min-width: 168px; min-height: 60px; font-size: 22px; }
+  .hud button, .bottom-bar > button, .bottom-go > button { min-height: 50px; padding: 10px 20px; font-size: 17px; }
+  .bottom-bar #nextButton { min-width: 168px; min-height: 60px; font-size: 22px; }
   .step-counter { font-size: 15px; }
   .status-pill { padding: 9px 24px; font-size: 21px; }
   .status-pill svg { width: 24px; height: 24px; }
@@ -759,7 +773,7 @@ input[type="number"]:disabled { border-color: #dde4df; background: #e7ece9; colo
   .target-placeholder { width: 100px; height: 100px; font-size: 40px; }
   .target-details p { font-size: 15px; }
   .target-preview-card.is-empty strong { font-size: 22px; }
-  .bottom-bar > #nextButton { min-width: 96px; min-height: 44px; font-size: 15px; }
+  .bottom-bar #nextButton { min-width: 96px; min-height: 44px; font-size: 15px; }
   .vote-modal { padding: 16px; }
   .vote-modal h2 { font-size: 20px; }
   .vote-row { grid-template-columns: 40px minmax(0, 1fr) 40px 44px 40px; gap: 8px; padding: 6px 8px; }
@@ -861,11 +875,13 @@ body:has(.modal:not(.is-hidden)) .ssamnori-home-link { display: none; }
 .player-pager button { border-color: #ffffff55; background: #0b171cd9; }
 .player-pager button:disabled { opacity: .45; }
 .player-pager span { padding: 4px 12px; border-radius: 99px; background: #0b171cd9; }
-/* Names and the top line during picks get a soft dark backing, not only a shadow */
-.player-token span { padding: 0 10px; border-radius: 99px; background: #050c1270; }
-.stage.is-selecting .message:not(:empty) { width: auto; padding: 6px 26px; border-radius: 99px; background: #050c12a6; }
-/* Lines over scene art (night result, vote reveal, 최후 변론) get the same dark backing */
-.stage:is(.has-scene-art, .is-defense):not(.is-victory) .message:not(:empty) { width: fit-content; max-width: min(1100px, 100%); padding: 10px 26px; border-radius: 18px; background: #050c12b8; }
+/* 자막 배경: a dark plate behind names and lines, off unless the teacher turns it on */
+.player-token span { padding: 0 10px; border-radius: 99px; }
+.stage.is-selecting .message:not(:empty) { width: auto; padding: 6px 26px; border-radius: 99px; }
+.stage.has-caption-plate .player-token span { background: #050c1270; }
+.stage.has-caption-plate.is-selecting .message:not(:empty) { background: #050c12a6; }
+.stage.has-caption-plate:not(.is-selecting):not(.is-victory) .message:not(:empty) { background: #050c12b8; }
+.stage:is(.has-scene-art, .is-defense):not(.is-victory) .message:not(:empty) { width: fit-content; max-width: min(1100px, 100%); padding: 10px 26px; border-radius: 18px; }
 /* ---- Round 4 ---- */
 /* The hidden-roles note takes its own row; the panel below keeps the scrolling row */
 .teacher-window-panel:not([data-tab="students"]) .teacher-controls:has(> .secret-note), .teacher-modal:not([data-tab="students"]) .teacher-controls:has(> .secret-note) { grid-template-rows: auto auto minmax(0, 1fr); }
@@ -877,11 +893,60 @@ body:has(.modal:not(.is-hidden)) .ssamnori-home-link { display: none; }
 .rule-config .timer-grid { gap: 14px 18px; }
 .timer-grid label { gap: 6px; }
 .timer-grid select { min-height: 42px; }
-/* Day discussion line: the same solid backing as the other lines */
-.stage:not(.is-selecting):not(.is-victory):not(.has-scene-art):not(.is-defense) .message:not(:empty) { background: #050c12b8; padding: 12px 32px; }
+.stage:not(.is-selecting):not(.is-victory):not(.has-scene-art):not(.is-defense) .message:not(:empty) { padding: 12px 32px; }
 /* Mute switch shows its state in words too */
 .switch-wrap { display: inline-flex; align-items: center; gap: 10px; }
 .switch-state { min-width: 2em; font-size: 15px; color: #4e6458; }
 .switch-state::before { content: "끔"; }
 .audio-settings input[data-setting="muted"]:checked + .switch-state::before { content: "켬"; }
 .audio-settings input[data-setting="muted"]:checked + .switch-state { color: #b3263a; }
+
+/* 자동 진행: the switch over the board, and the 다음 button filling up until the page turns itself */
+.auto-button { display: inline-flex; align-items: center; gap: 8px; border-color: #69e2b099; color: #8ff0c4; }
+.auto-button svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+.auto-button.is-off { border-color: #edca76; border-style: dashed; color: var(--accent); }
+.bottom-bar #nextButton.is-auto { position: relative; overflow: hidden; isolation: isolate; }
+.bottom-bar #nextButton.is-auto::after { content: ""; position: absolute; z-index: -1; inset: 0; background: #ffffff66; transform: scaleX(var(--auto, 0)); transform-origin: left; }
+/* What a spy, detective or medium learns while everyone else has their head down */
+.police-card.is-knowledge p { color: var(--accent); }
+.police-result.is-list { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 28px 44px; padding: 24px; overflow: auto; }
+.police-result.is-list .police-card { gap: 6px; }
+.police-result.is-list .police-card img { width: 84px; height: 84px; }
+.police-result.is-list .police-card strong { font-size: 26px; }
+.police-result.is-list .police-card p { font-size: 24px; }
+.scene-art-revival img { filter: drop-shadow(0 0 28px #ffe9a8) drop-shadow(0 0 60px #ffd36a99); }
+.role-chips li.team-solo { background: #8a5a1159; color: #ffe2a8; }
+.reveal-person.is-solo figcaption { border-top-color: #ffd58a; }
+.reveal-person.is-solo figcaption span { color: #ffd58a; }
+.prep-go { display: grid; flex: none; justify-items: center; gap: 10px; }
+.prep-group { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: center; gap: 40px; min-height: 0; padding: 10px 20px; }
+.prep-group .join-qr { width: 100%; height: auto; cursor: default; }
+.prep-group > div:last-child { display: grid; justify-items: start; gap: 18px; }
+.prep-group h2 { margin: 0; font-size: 34px; word-break: keep-all; }
+.prep-group ol { display: grid; gap: 12px; margin: 0; padding-left: 1.3em; font-size: 21px; line-height: 1.5; word-break: keep-all; }
+.prep-group p { margin: 0; color: var(--muted); font-size: 17px; }
+.prep-group b { color: var(--accent); }
+.prep-modes:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 1080px; }
+@media (max-width: 900px) {
+  .prep-modes:has(> :nth-child(3)), .prep-group { grid-template-columns: 1fr; }
+  .prep-group .join-qr { width: min(280px, 100%); }
+  .prep-go { width: 100%; }
+}
+/* Laptops and small boards: the QR code sits beside the room number instead of being squeezed above it. */
+@media (min-width: 901px) and (max-height: 860px) {
+  .prep-body.is-tablet .join-card { grid-template-columns: minmax(0, 190px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: center; gap: 20px; }
+  .prep-body.is-tablet .join-qr { width: 100%; height: auto; }
+  .prep-body.is-tablet .join-code { gap: 4px; }
+}
+
+.prep-pace { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.prep-pace .link-button { margin: 0; white-space: nowrap; }
+.bottom-bar .step-counter { position: absolute; left: 50%; transform: translateX(-50%); }
+@media (max-width: 820px) {
+  .bottom-bar:has(.candidate-step:not(.is-hidden)) .step-counter { display: none; }
+  .bottom-go { gap: 8px; }
+}
+@media (max-width: 560px) {
+  .candidate-step .rule-seg span { display: none; }
+  .candidate-step .rule-seg button { min-width: 40px; min-height: 40px; }
+}

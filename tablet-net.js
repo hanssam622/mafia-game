@@ -52,10 +52,24 @@
     return match ? { room: match[1], key: match[2] } : null;
   }
 
+  // dev.html (개발자용 확인 화면) holds the board and its tablets in frames and passes their messages
+  // itself, without a network. Everywhere else there is no such page around this one.
+  function devRelay() {
+    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("dev")) return null;
+    try {
+      for (let frame = window; frame !== frame.parent; frame = frame.parent) {
+        if (frame.parent.MafiaDevRelay) return frame.parent.MafiaDevRelay;
+      }
+    } catch {}
+    return null;
+  }
+
   // Asks the room for its key. Returns { open, key, host }, { open: false } (unknown or expired room)
   // or { open: false, busy: true } (the relay is over its daily quota).
   async function lookupRoom(origin, room) {
     if (!isRoom(room)) return { open: false };
+    const dev = devRelay();
+    if (dev) return dev.lookupRoom(room);
     const response = await fetch(`${origin}/relay/${room}/join`, { cache: "no-store" });
     if (response.status === 404) return { open: false };
     if (response.status === 503) return { open: false, busy: true };
@@ -300,6 +314,8 @@
   }
 
   function createHost({ origin, room, key, token, onStatus, onPeer, onMessage }) {
+    const dev = devRelay();
+    if (dev) return dev.createHost({ room, key, onStatus, onPeer, onMessage });
     const channel = createChannel(key);
     const connection = connect(socketUrl(origin, room, { role: "host", token }), {
       onStatus,
@@ -324,6 +340,8 @@
   }
 
   function createPlayer({ origin, room, key, peer, onStatus, onHost, onMessage }) {
+    const dev = devRelay();
+    if (dev) return dev.createPlayer({ room, peer, onStatus, onHost, onMessage });
     const channel = createChannel(key);
     // A tablet with its screen off has nothing to show, so it waits to be woken before retrying.
     // The board keeps trying even in the background: the whole room depends on it.
